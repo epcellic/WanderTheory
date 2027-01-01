@@ -198,6 +198,7 @@ data class AppSettings(
     val sortOption: SortOption = SortOption.BY_DATE,
     val groupOption: GroupOption = GroupOption.BY_DURATION,
     val filterVisibility: FilterVisibilitySettings = FilterVisibilitySettings(),
+    val hasSeenWelcome: Boolean = false,
     val hasCompletedTutorial: Boolean = false,
     val hasSeededSamples: Boolean = false
 )

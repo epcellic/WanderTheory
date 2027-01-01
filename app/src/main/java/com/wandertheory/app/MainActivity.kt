@@ -110,7 +110,11 @@ private fun WanderTheoryApp() {
 
     var plans by remember { mutableStateOf(initialLoad.first) }
     var settings by remember { mutableStateOf(initialLoad.second) }
-    var route by remember { mutableStateOf<AppRoute>(AppRoute.Splash) }
+    var route by remember {
+        mutableStateOf<AppRoute>(
+            if (initialLoad.second.hasSeenWelcome) AppRoute.Home else AppRoute.Splash
+        )
+    }
     var tutorialStep by remember { mutableStateOf<Int?>(null) }
 
     // Pending unpacked archives for confirmation / preview dialogs
@@ -276,12 +280,25 @@ private fun WanderTheoryApp() {
                                 }
                             },
                             onEnterHome = {
+                                val shouldShowTutorialOnce = !settings.hasCompletedTutorial
+                                updateSettings {
+                                    it.copy(
+                                        hasSeenWelcome = true,
+                                        hasCompletedTutorial = true
+                                    )
+                                }
                                 route = AppRoute.Home
-                                if (!settings.hasCompletedTutorial) {
+                                if (shouldShowTutorialOnce) {
                                     tutorialStep = 0
                                 }
                             },
                             onImportSharedZip = {
+                                updateSettings {
+                                    it.copy(
+                                        hasSeenWelcome = true,
+                                        hasCompletedTutorial = true
+                                    )
+                                }
                                 importSharedLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
                             }
                         )

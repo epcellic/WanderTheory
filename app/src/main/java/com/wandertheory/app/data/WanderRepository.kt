@@ -22,6 +22,9 @@ class WanderRepository(private val context: Context) {
     }
 
     fun loadSettings(): AppSettings {
+        val alreadySeeded = prefs.getBoolean("has_seeded_samples", false)
+        // For existing installs upgrading from the previous build, avoid re-showing onboarding again
+        val defaultOnboarded = !prefs.contains("has_seen_welcome") && alreadySeeded
         return AppSettings(
             language = AppLanguage.fromString(prefs.getString("language", null)),
             themeMode = ThemeMode.fromString(prefs.getString("theme_mode", ThemeMode.SYSTEM.name)),
@@ -33,8 +36,9 @@ class WanderRepository(private val context: Context) {
                 hideGroupControls = prefs.getBoolean("hide_group_controls", false),
                 hideDurationFilterChips = prefs.getBoolean("hide_duration_chips", false)
             ),
-            hasCompletedTutorial = prefs.getBoolean("has_completed_tutorial", false),
-            hasSeededSamples = prefs.getBoolean("has_seeded_samples", false)
+            hasSeenWelcome = prefs.getBoolean("has_seen_welcome", defaultOnboarded),
+            hasCompletedTutorial = prefs.getBoolean("has_completed_tutorial", defaultOnboarded),
+            hasSeededSamples = alreadySeeded
         )
     }
 
@@ -48,6 +52,7 @@ class WanderRepository(private val context: Context) {
             .putBoolean("hide_sort_controls", settings.filterVisibility.hideSortControls)
             .putBoolean("hide_group_controls", settings.filterVisibility.hideGroupControls)
             .putBoolean("hide_duration_chips", settings.filterVisibility.hideDurationFilterChips)
+            .putBoolean("has_seen_welcome", settings.hasSeenWelcome)
             .putBoolean("has_completed_tutorial", settings.hasCompletedTutorial)
             .putBoolean("has_seeded_samples", settings.hasSeededSamples)
             .apply()
