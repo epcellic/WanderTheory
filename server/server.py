@@ -34,7 +34,7 @@ SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 DATA_DIR = Path(os.environ.get("WT_DATA_DIR", "./data")).resolve()
 UPLOAD_DIR = DATA_DIR / "uploads"
 DB_PATH = DATA_DIR / "wandertheory.db"
-HOST = os.environ.get("WT_HOST", "127.0.0.1")
+HOST = os.environ.get("WT_HOST", "0.0.0.0")
 PORT = int(os.environ.get("WT_PORT", "8766"))
 
 SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.qq.com")

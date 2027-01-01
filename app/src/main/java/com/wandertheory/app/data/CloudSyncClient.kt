@@ -39,10 +39,15 @@ object CloudSyncClient {
 
     private val sha256Regex = Regex("^[0-9a-f]{64}$")
 
+    private val ipv4PrefixRegex = Regex("^\\d{1,3}(\\.\\d{1,3}){3}(:\\d+)?(/.*)?$")
+
     fun normalizeServerUrl(raw: String): String {
         var u = raw.trim().trimEnd('/')
         if (u.isNotEmpty() && !u.startsWith("http://") && !u.startsWith("https://")) {
-            u = "https://$u"
+            val useHttp = ipv4PrefixRegex.matches(u) ||
+                u.startsWith("localhost", ignoreCase = true) ||
+                u.substringBefore('/').contains(':')
+            u = if (useHttp) "http://$u" else "https://$u"
         }
         return u
     }

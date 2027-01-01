@@ -6,8 +6,10 @@
 
 ```bash
 cd server
-sudo bash install.sh          # 默认监听 127.0.0.1:8766
+sudo bash install.sh          # 默认监听 0.0.0.0:8766（可传自定义端口如 sudo bash install.sh 9000）
 ```
+
+> **重要**：在云服务器（阿里云 / 腾讯云 / 华为云等）控制台的 **安全组 / 防火墙** 中放行 **TCP `8766`** 入站端口，即可直接通过公网 IP 连接，无需域名与 Nginx。
 
 ## 2. 配置 QQ 邮箱 SMTP 授权码
 
@@ -32,16 +34,15 @@ SMTP_PASS=abcdefghijklmnop
 sudo systemctl restart wandertheory-server
 ```
 
-## 3. 挂载到已有的 HTTPS 域名
-
-参考 [nginx.conf.example](nginx.conf.example)，在你已有的 HTTPS Nginx 配置里加入一段 `location /wander/` 反向代理即可（记得设置 `client_max_body_size 20M;` 以支持高分辨率参考图上传）：
+## 3. 验证与连接
 
 ```bash
-sudo nginx -t && sudo systemctl reload nginx
-curl https://你的域名/wander/health
+curl http://你的公网IP:8766/health
 ```
 
-在 App 中「设置 → 登录 / 注册账号」里填入服务器地址：`https://你的域名/wander` 即可使用。
+在手机 App 中「设置 → 登录 / 注册账号」里，服务器地址直接填写 **`你的公网IP:8766`**（会自动识别为 `http://你的公网IP:8766`）即可注册登录并开启双向同步。
+
+> 如后续希望挂到已有 HTTPS 域名下，也可以参考同目录的 [nginx.conf.example](nginx.conf.example)。
 
 ## 4. 常用运维命令
 
