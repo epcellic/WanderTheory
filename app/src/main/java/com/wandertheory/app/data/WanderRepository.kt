@@ -1,0 +1,109 @@
+package com.wandertheory.app.data
+
+import android.content.Context
+import android.net.Uri
+import android.webkit.MimeTypeMap
+import com.wandertheory.app.model.AppSettings
+import com.wandertheory.app.model.FilterVisibilitySettings
+import com.wandertheory.app.model.GroupOption
+import com.wandertheory.app.model.SortOption
+import com.wandertheory.app.model.TravelPlan
+import com.wandertheory.app.ui.i18n.AppLanguage
+import com.wandertheory.app.ui.theme.ThemeMode
+import java.io.File
+import java.util.UUID
+
+class WanderRepository(private val context: Context) {
+
+    private val prefs = context.getSharedPreferences("wander_theory_prefs", Context.MODE_PRIVATE)
+    private val plansFile: File = File(context.filesDir, "wander_plans.json")
+    val imagesDir: File = File(context.filesDir, "plan_images").apply {
+        if (!exists()) mkdirs()
+    }
+
+    fun loadSettings(): AppSettings {
+        return AppSettings(
+            language = AppLanguage.fromString(prefs.getString("language", null)),
+            themeMode = ThemeMode.fromString(prefs.getString("theme_mode", ThemeMode.SYSTEM.name)),
+            sortOption = SortOption.fromString(prefs.getString("sort_option", SortOption.BY_DATE.name)),
+            groupOption = GroupOption.fromString(prefs.getString("group_option", GroupOption.BY_DURATION.name)),
+            filterVisibility = FilterVisibilitySettings(
+                hideAllFilters = prefs.getBoolean("hide_all_filters", false),
+                hideSortControls = prefs.getBoolean("hide_sort_controls", false),
+                hideGroupControls = prefs.getBoolean("hide_group_controls", false),
+                hideDurationFilterChips = prefs.getBoolean("hide_duration_chips", false)
+            ),
+            hasCompletedTutorial = prefs.getBoolean("has_completed_tutorial", false),
+            hasSeededSamples = prefs.getBoolean("has_seeded_samples", false)
+        )
+    }
+
+    fun saveSettings(settings: AppSettings) {
+        prefs.edit()
+            .putString("language", settings.language.name)
+            .putString("theme_mode", settings.themeMode.name)
+            .putString("sort_option", settings.sortOption.name)
+            .putString("group_option", settings.groupOption.name)
+            .putBoolean("hide_all_filters", settings.filterVisibility.hideAllFilters)
+            .putBoolean("hide_sort_controls", settings.filterVisibility.hideSortControls)
+            .putBoolean("hide_group_controls", settings.filterVisibility.hideGroupControls)
+            .putBoolean("hide_duration_chips", settings.filterVisibility.hideDurationFilterChips)
+            .putBoolean("has_completed_tutorial", settings.hasCompletedTutorial)
+            .putBoolean("has_seeded_samples", settings.hasSeededSamples)
+            .apply()
+    }
+
+    fun loadPlansOrSeedInitial(): Pair<List<TravelPlan>, AppSettings> {
+        var settings = loadSettings()
+        SampleDataSeeder.ensureSampleImagesCopied(context)
+
+        if (!plansFile.exists() && !settings.hasSeededSamples) {
+            val samples = SampleDataSeeder.buildStitchSamplePlans()
+            savePlans(samples)
+            settings = settings.copy(hasSeededSamples = true)
+            saveSettings(settings)
+            return samples to settings
+        }
+
+        val plans = if (plansFile.exists()) {
+            runCatching {
+                PlanJsonSerializer.decodeArchiveOrList(plansFile.readText(Charsets.UTF_8))
+            }.getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+        return plans to settings
+    }
+
+    fun restoreSamplePlans(existing: List<TravelPlan>): List<TravelPlan> {
+        SampleDataSeeder.ensureSampleImagesCopied(context)
+        val samples = SampleDataSeeder.buildStitchSamplePlans()
+        val sampleIds = samples.map { it.id }.toSet()
+        val keptCustom = existing.filterNot { it.id in sampleIds }
+        val merged = samples + keptCustom
+        savePlans(merged)
+        return merged
+    }
+
+    fun savePlans(plans: List<TravelPlan>) {
+        plansFile.writeText(PlanJsonSerializer.encodePlansList(plans), Charsets.UTF_8)
+    }
+
+    fun copyUriToLocalImage(uri: Uri): String? {
+        return runCatching {
+            if (!imagesDir.exists()) imagesDir.mkdirs()
+            val mime = context.contentResolver.getType(uri)
+            val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)?.lowercase()
+                ?.takeIf { it in setOf("jpg", "jpeg", "png", "webp") }
+                ?: "jpg"
+            val fileName = "img_${UUID.randomUUID().toString().take(8)}_${System.currentTimeMillis() % 100000}.$ext"
+            val outFile = File(imagesDir, fileName)
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                outFile.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            } ?: return null
+            fileName
+        }.getOrNull()
+    }
+}
