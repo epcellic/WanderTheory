@@ -142,7 +142,7 @@ fun PlansHomeScreen(
     val strings = LocalAppStrings.current
     val haptic = LocalHapticFeedback.current
     var selectedDurationFilter by remember { mutableStateOf<DurationBucket?>(null) }
-    var showCustomizeFiltersDialog by remember { mutableStateOf(false) }
+    var isFilterDropdownOpen by remember { mutableStateOf(false) }
     var selectedPlanIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showBatchDeleteConfirm by remember { mutableStateOf(false) }
     var isVisitedExpanded by remember { mutableStateOf(false) }
@@ -278,247 +278,232 @@ fun PlansHomeScreen(
                             }
                         }
                     } else {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = strings.homeHeading,
-                                        color = palette.onSurface,
-                                        fontSize = 26.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = strings.sloganPrimary,
-                                        color = palette.onSurfaceVariant,
-                                        fontSize = 12.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = strings.homeHeading,
+                                color = palette.onSurface,
+                                fontSize = 26.sp,
+                                fontWeight = FontWeight.Bold
+                            )
 
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    GlassChip(
-                                        selected = settings.filterVisibility.hideAllFilters,
-                                        onClick = {
-                                            onFilterVisibilityChange(
-                                                settings.filterVisibility.copy(
-                                                    hideAllFilters = !settings.filterVisibility.hideAllFilters
-                                                )
-                                            )
+                            val filterHighlighted = isFilterDropdownOpen || selectedDurationFilter != null || tutorialStep == 0
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (filterHighlighted) {
+                                            palette.primaryContainer.copy(alpha = if (palette.isDark) 0.30f else 0.16f)
+                                        } else {
+                                            palette.glassSurface
                                         }
-                                    ) {
-                                        Icon(
-                                            imageVector = if (settings.filterVisibility.hideAllFilters) {
-                                                Icons.Rounded.Visibility
-                                            } else {
-                                                Icons.Rounded.VisibilityOff
-                                            },
-                                            contentDescription = null,
-                                            tint = palette.primary,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = if (settings.filterVisibility.hideAllFilters) {
-                                                strings.filterToggleShow
-                                            } else {
-                                                strings.filterToggleHide
-                                            },
-                                            color = palette.onSurface,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
-
-                                    Box(
-                                        modifier = Modifier
-                                            .size(34.dp)
-                                            .clip(CircleShape)
-                                            .background(palette.glassSurface)
-                                            .border(1.dp, palette.glassBorder, CircleShape)
-                                            .clickable { showCustomizeFiltersDialog = true },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Tune,
-                                            contentDescription = strings.filterCustomize,
-                                            tint = palette.primary,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
+                                    )
+                                    .border(
+                                        width = if (tutorialStep == 0) 1.6.dp else 1.dp,
+                                        color = if (filterHighlighted) palette.primary else palette.glassBorder,
+                                        shape = CircleShape
+                                    )
+                                    .clickable { isFilterDropdownOpen = !isFilterDropdownOpen },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Tune,
+                                    contentDescription = strings.filterCustomize,
+                                    tint = palette.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
                     }
                 }
             }
 
-            // Top-left collapsible filter / sort / group bar
+            // Minimalist 3-row dropdown panel toggled by top-right button
             item(key = "filter_bar") {
-                val fv = settings.filterVisibility
-                val anyVisible = !fv.hideAllFilters &&
-                    (!fv.hideSortControls || !fv.hideGroupControls || !fv.hideDurationFilterChips)
                 AnimatedVisibility(
-                    visible = anyVisible,
-                    enter = fadeIn(tween(240)) + expandVertically(spring(stiffness = Spring.StiffnessMediumLow)),
-                    exit = fadeOut(tween(180)) + shrinkVertically(tween(200))
+                    visible = isFilterDropdownOpen && !isSelectionMode,
+                    enter = fadeIn(tween(220)) + expandVertically(spring(stiffness = Spring.StiffnessMediumLow)),
+                    exit = fadeOut(tween(160)) + shrinkVertically(tween(180))
                 ) {
                     GlassCard(
                         cornerRadius = 20.dp,
+                        elevated = true,
                         highlighted = tutorialStep == 0,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (!fv.hideSortControls || !fv.hideGroupControls) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            // Row 1: Sort (By Time / By Name)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = strings.filterRowSort,
+                                    color = palette.onSurfaceVariant,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(end = 2.dp)
+                                )
+                                GlassChip(
+                                    selected = settings.sortOption == SortOption.BY_DATE,
+                                    onClick = { onSortChange(SortOption.BY_DATE) }
                                 ) {
-                                    if (!fv.hideSortControls) {
-                                        GlassChip(
-                                            selected = settings.sortOption == SortOption.BY_DATE,
-                                            onClick = { onSortChange(SortOption.BY_DATE) }
-                                        ) {
-                                            Icon(
-                                                Icons.Rounded.Schedule,
-                                                contentDescription = null,
-                                                tint = palette.primary,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                            Spacer(Modifier.width(4.dp))
-                                            Text(
-                                                strings.sortByTime,
-                                                color = palette.onSurface,
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                        }
-                                        GlassChip(
-                                            selected = settings.sortOption == SortOption.BY_NAME,
-                                            onClick = { onSortChange(SortOption.BY_NAME) }
-                                        ) {
-                                            Icon(
-                                                Icons.Rounded.SortByAlpha,
-                                                contentDescription = null,
-                                                tint = palette.primary,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                            Spacer(Modifier.width(4.dp))
-                                            Text(
-                                                strings.sortByName,
-                                                color = palette.onSurface,
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                        }
-                                    }
-
-                                    if (!fv.hideGroupControls) {
-                                        GlassChip(
-                                            selected = settings.groupOption == GroupOption.BY_DURATION,
-                                            onClick = { onGroupChange(GroupOption.BY_DURATION) },
-                                            accentColor = palette.tertiary
-                                        ) {
-                                            Icon(
-                                                Icons.Rounded.Timelapse,
-                                                contentDescription = null,
-                                                tint = palette.tertiary,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                            Spacer(Modifier.width(4.dp))
-                                            Text(
-                                                strings.groupByTime,
-                                                color = palette.onSurface,
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                        }
-                                        GlassChip(
-                                            selected = settings.groupOption == GroupOption.BY_LOCATION,
-                                            onClick = { onGroupChange(GroupOption.BY_LOCATION) },
-                                            accentColor = palette.tertiary
-                                        ) {
-                                            Icon(
-                                                Icons.Rounded.LocationOn,
-                                                contentDescription = null,
-                                                tint = palette.tertiary,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                            Spacer(Modifier.width(4.dp))
-                                            Text(
-                                                strings.groupByLocation,
-                                                color = palette.onSurface,
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                        }
-                                        GlassChip(
-                                            selected = settings.groupOption == GroupOption.NONE,
-                                            onClick = { onGroupChange(GroupOption.NONE) },
-                                            accentColor = palette.tertiary
-                                        ) {
-                                            Icon(
-                                                Icons.Rounded.ViewAgenda,
-                                                contentDescription = null,
-                                                tint = palette.tertiary,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                            Spacer(Modifier.width(4.dp))
-                                            Text(
-                                                strings.groupNone,
-                                                color = palette.onSurface,
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                        }
-                                    }
+                                    Icon(
+                                        Icons.Rounded.Schedule,
+                                        contentDescription = null,
+                                        tint = palette.primary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        strings.sortByTime,
+                                        color = palette.onSurface,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                GlassChip(
+                                    selected = settings.sortOption == SortOption.BY_NAME,
+                                    onClick = { onSortChange(SortOption.BY_NAME) }
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.SortByAlpha,
+                                        contentDescription = null,
+                                        tint = palette.primary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        strings.sortByName,
+                                        color = palette.onSurface,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
                                 }
                             }
 
-                            if (!fv.hideDurationFilterChips) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            // Row 2: Group (By Duration / By Location / Flat)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = strings.filterRowGroup,
+                                    color = palette.onSurfaceVariant,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(end = 2.dp)
+                                )
+                                GlassChip(
+                                    selected = settings.groupOption == GroupOption.BY_DURATION,
+                                    onClick = { onGroupChange(GroupOption.BY_DURATION) },
+                                    accentColor = palette.tertiary
                                 ) {
+                                    Icon(
+                                        Icons.Rounded.Timelapse,
+                                        contentDescription = null,
+                                        tint = palette.tertiary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        strings.groupByTime,
+                                        color = palette.onSurface,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                GlassChip(
+                                    selected = settings.groupOption == GroupOption.BY_LOCATION,
+                                    onClick = { onGroupChange(GroupOption.BY_LOCATION) },
+                                    accentColor = palette.tertiary
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.LocationOn,
+                                        contentDescription = null,
+                                        tint = palette.tertiary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        strings.groupByLocation,
+                                        color = palette.onSurface,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                GlassChip(
+                                    selected = settings.groupOption == GroupOption.NONE,
+                                    onClick = { onGroupChange(GroupOption.NONE) },
+                                    accentColor = palette.tertiary
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.ViewAgenda,
+                                        contentDescription = null,
+                                        tint = palette.tertiary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        strings.groupNone,
+                                        color = palette.onSurface,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+
+                            // Row 3: Duration Filter & Others
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = strings.filterRowDuration,
+                                    color = palette.onSurfaceVariant,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(end = 2.dp)
+                                )
+                                GlassChip(
+                                    selected = selectedDurationFilter == null,
+                                    onClick = { selectedDurationFilter = null }
+                                ) {
+                                    Text(
+                                        strings.allDurations,
+                                        color = palette.onSurface,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                DurationBucket.entries.forEach { bucket ->
                                     GlassChip(
-                                        selected = selectedDurationFilter == null,
-                                        onClick = { selectedDurationFilter = null }
+                                        selected = selectedDurationFilter == bucket,
+                                        onClick = {
+                                            selectedDurationFilter =
+                                                if (selectedDurationFilter == bucket) null else bucket
+                                        }
                                     ) {
                                         Text(
-                                            strings.allDurations,
+                                            strings.bucketLabel(bucket),
                                             color = palette.onSurface,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
-                                    }
-                                    DurationBucket.entries.forEach { bucket ->
-                                        GlassChip(
-                                            selected = selectedDurationFilter == bucket,
-                                            onClick = {
-                                                selectedDurationFilter =
-                                                    if (selectedDurationFilter == bucket) null else bucket
-                                            }
-                                        ) {
-                                            Text(
-                                                strings.bucketLabel(bucket),
-                                                color = palette.onSurface,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                        }
                                     }
                                 }
                             }
@@ -831,6 +816,7 @@ fun PlansHomeScreen(
                 onActionClick = {
                     when (activeStep) {
                         0 -> {
+                            isFilterDropdownOpen = true
                             val nextGroup = if (settings.groupOption == GroupOption.BY_DURATION) {
                                 GroupOption.BY_LOCATION
                             } else {
@@ -857,14 +843,6 @@ fun PlansHomeScreen(
                 onSkip = onTutorialSkip
             )
         }
-    }
-
-    if (showCustomizeFiltersDialog) {
-        FilterVisibilityDialog(
-            visibility = settings.filterVisibility,
-            onChange = onFilterVisibilityChange,
-            onDismiss = { showCustomizeFiltersDialog = false }
-        )
     }
 
     if (showBatchDeleteConfirm && selectedPlanIds.isNotEmpty()) {
@@ -1345,7 +1323,7 @@ private fun InteractiveTutorialCard(
 
     val pointsUp = step <= 2
     val arrowAlign = when (step) {
-        0 -> Alignment.Start
+        0 -> Alignment.End
         1, 2 -> Alignment.CenterHorizontally
         3 -> Alignment.CenterHorizontally
         else -> Alignment.End

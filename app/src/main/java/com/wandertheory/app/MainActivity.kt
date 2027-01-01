@@ -477,9 +477,9 @@ private fun WanderTheoryApp() {
                     is AppRoute.Settings -> {
                         SettingsDataScreen(
                             settings = settings,
+                            onLoginClick = { showToast(strings.loginComingSoon) },
                             onLanguageChange = { lang -> updateSettings { it.copy(language = lang) } },
                             onThemeModeChange = { mode -> updateSettings { it.copy(themeMode = mode) } },
-                            onFilterVisibilityChange = { fv -> updateSettings { it.copy(filterVisibility = fv) } },
                             onDefaultGroupChange = { g -> updateSettings { it.copy(groupOption = g) } },
                             onExportAllZip = {
                                 val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())

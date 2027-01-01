@@ -22,9 +22,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Download
@@ -69,9 +71,9 @@ import com.wandertheory.app.ui.theme.ThemeMode
 @Composable
 fun SettingsDataScreen(
     settings: AppSettings,
+    onLoginClick: () -> Unit,
     onLanguageChange: (AppLanguage) -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
-    onFilterVisibilityChange: (FilterVisibilitySettings) -> Unit,
     onDefaultGroupChange: (GroupOption) -> Unit,
     onExportAllZip: () -> Unit,
     onImportBackupZip: () -> Unit,
@@ -84,7 +86,6 @@ fun SettingsDataScreen(
 ) {
     val palette = LocalWanderPalette.current
     val strings = LocalAppStrings.current
-    var showFilterCustomizeDialog by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -95,19 +96,76 @@ fun SettingsDataScreen(
                 .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Header
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = strings.settingsTitle,
-                    color = palette.onSurface,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = strings.settingsSubtitle,
-                    color = palette.onSurfaceVariant,
-                    fontSize = 12.sp
-                )
+            // Header (clean title without subtitle)
+            Text(
+                text = strings.settingsTitle,
+                color = palette.onSurface,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            // Account / Login Card (UI entry at top of Settings; backend protocol under discussion)
+            GlassCard(
+                cornerRadius = 22.dp,
+                elevated = true,
+                onClick = onLoginClick,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(palette.primaryContainer.copy(alpha = if (palette.isDark) 0.28f else 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AccountCircle,
+                                contentDescription = null,
+                                tint = palette.primary,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = strings.accountLoginTitle,
+                                color = palette.onSurface,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = strings.accountLoginDesc,
+                                color = palette.onSurfaceVariant,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.width(8.dp))
+
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(palette.primaryContainer)
+                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            text = strings.accountLoginButton,
+                            color = palette.onPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
 
             // Section 1: Appearance & Language
@@ -189,81 +247,38 @@ fun SettingsDataScreen(
                 }
             }
 
-            // Section 2: Minimalist Home View
+            // Section 2: Default Grouping
             SectionLabel(strings.homePrefsSection)
             GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            IconBadge(Icons.Rounded.FilterListOff, palette.emerald)
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text(strings.hideTopFiltersTitle, color = palette.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                Text(strings.hideTopFiltersDesc, color = palette.onSurfaceVariant, fontSize = 12.sp)
-                            }
-                        }
-                        Switch(
-                            checked = settings.filterVisibility.hideAllFilters,
-                            onCheckedChange = {
-                                onFilterVisibilityChange(
-                                    settings.filterVisibility.copy(hideAllFilters = it)
-                                )
-                            },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = palette.emerald
-                            )
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(Icons.Rounded.ViewAgenda, palette.tertiary)
+                        Spacer(Modifier.width(12.dp))
+                        Text(strings.defaultGroupTitle, color = palette.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
-
-                    // Granular hide filter customization
-                    ActionSettingRow(
-                        icon = Icons.Rounded.Tune,
-                        tint = palette.primary,
-                        title = strings.customizeHiddenFilters,
-                        subtitle = strings.filterDialogTitle,
-                        trailingIcon = Icons.Rounded.ChevronRight,
-                        onClick = { showFilterCustomizeDialog = true }
-                    )
-
-                    // Default grouping
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconBadge(Icons.Rounded.ViewAgenda, palette.tertiary)
-                            Spacer(Modifier.width(12.dp))
-                            Text(strings.defaultGroupTitle, color = palette.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        GlassChip(
+                            selected = settings.groupOption == GroupOption.BY_DURATION,
+                            onClick = { onDefaultGroupChange(GroupOption.BY_DURATION) }
                         ) {
-                            GlassChip(
-                                selected = settings.groupOption == GroupOption.BY_DURATION,
-                                onClick = { onDefaultGroupChange(GroupOption.BY_DURATION) }
-                            ) {
-                                Text(strings.groupByTime, color = palette.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                            GlassChip(
-                                selected = settings.groupOption == GroupOption.BY_LOCATION,
-                                onClick = { onDefaultGroupChange(GroupOption.BY_LOCATION) }
-                            ) {
-                                Text(strings.groupByLocation, color = palette.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                            GlassChip(
-                                selected = settings.groupOption == GroupOption.NONE,
-                                onClick = { onDefaultGroupChange(GroupOption.NONE) }
-                            ) {
-                                Text(strings.groupNone, color = palette.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
+                            Text(strings.groupByTime, color = palette.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        GlassChip(
+                            selected = settings.groupOption == GroupOption.BY_LOCATION,
+                            onClick = { onDefaultGroupChange(GroupOption.BY_LOCATION) }
+                        ) {
+                            Text(strings.groupByLocation, color = palette.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        GlassChip(
+                            selected = settings.groupOption == GroupOption.NONE,
+                            onClick = { onDefaultGroupChange(GroupOption.NONE) }
+                        ) {
+                            Text(strings.groupNone, color = palette.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -342,14 +357,6 @@ fun SettingsDataScreen(
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 12.dp)
-        )
-    }
-
-    if (showFilterCustomizeDialog) {
-        FilterVisibilityDialog(
-            visibility = settings.filterVisibility,
-            onChange = onFilterVisibilityChange,
-            onDismiss = { showFilterCustomizeDialog = false }
         )
     }
 }
