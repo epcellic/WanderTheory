@@ -13,6 +13,13 @@ import java.io.File
 
 object SampleDataSeeder {
 
+    val SAMPLE_IDS = setOf(
+        "sample-zhoushan-coast",
+        "sample-chuanxi-snow",
+        "sample-kyoto-autumn",
+        "sample-xinjiang-kanas"
+    )
+
     private val assetImages = listOf(
         "coast_sunset.jpg",
         "chuanxi_snow.jpg",

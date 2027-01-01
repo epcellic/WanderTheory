@@ -189,12 +189,16 @@ data class AppStrings(
     val tutorialStep2Title: String,
     val tutorialStep2Desc: String,
     val tutorialStep2Action: String,
+    val tutorialStep3DeleteTitle: String,
+    val tutorialStep3DeleteDesc: String,
+    val tutorialStep3DeleteAction: String,
     val tutorialStep3Title: String,
     val tutorialStep3Desc: String,
     val tutorialStep3Action: String,
     val tutorialStep4Title: String,
     val tutorialStep4Desc: String,
-    val tutorialStep4Action: String
+    val tutorialStep4Action: String,
+    val samplesClearedToast: String
 ) {
     fun bucketLabel(bucket: DurationBucket): String = when (bucket) {
         DurationBucket.WITHIN_ONE_DAY -> bucketWithinDay
@@ -363,19 +367,23 @@ val ZhStrings = AppStrings(
     tutorialSkip = "跳过教程",
     tutorialNext = "下一步",
     tutorialFinish = "开始溜达",
-    tutorialStepIndicator = "交互引导 %d / 4",
+    tutorialStepIndicator = "交互引导 %d / 5",
     tutorialStep1Title = "顶部极简排序与分组",
     tutorialStep1Desc = "这里内置了 Stitch 风格的 4 条精选示例。你可以按时间/名称排序、按耗时或地点分组，也能点击「隐藏筛选」自定义隐藏任意筛选项。",
     tutorialStep1Action = "试试切换",
     tutorialStep2Title = "点击示例卡片看详情与分享卡",
     tutorialStep2Desc = "每张毛玻璃卡片展示了封面图、预计日期、耗时与预算。点开任意一条计划（如「京都秋日枫叶漫步」）即可生成精美分享卡片或导出 .zip 分享包。",
     tutorialStep2Action = "预览详情卡",
+    tutorialStep3DeleteTitle = "长按多选删除 · 清空主页示例",
+    tutorialStep3DeleteDesc = "长按任意计划卡片即可进入多选模式批量删除。点击下方按钮可以现在就一键清空这些演示示例（完成引导后也会自动保持主页干净空白）。",
+    tutorialStep3DeleteAction = "清空示例",
     tutorialStep3Title = "中央「+」快速新建计划",
-    tutorialStep3Desc = "随时点击底部中央发光按钮，上传多张地点参考图、填写四项预算、用可拖拽的结构框架或自由文本框规划行程。",
+    tutorialStep3Desc = "主页清空后，随时点击底部中央发光按钮，上传多张地点参考图、填写四项预算、用可拖拽的结构框架或自由文本框规划你的专属行程。",
     tutorialStep3Action = "知道了",
     tutorialStep4Title = "纯本地离线 · 随时导入导出",
     tutorialStep4Desc = "无云端存储！在右下角「设置」中可以随时切换中英双语、浅色/深色跟随系统，以及导出/导入 .zip 压缩包或拆解他人的分享包。",
-    tutorialStep4Action = "开始溜达"
+    tutorialStep4Action = "开始溜达",
+    samplesClearedToast = "已清空示例计划，主页已准备好记录你的行程"
 )
 
 val EnStrings = AppStrings(
@@ -537,19 +545,23 @@ val EnStrings = AppStrings(
     tutorialSkip = "Skip",
     tutorialNext = "Next",
     tutorialFinish = "Start Exploring",
-    tutorialStepIndicator = "Interactive Guide %d / 4",
+    tutorialStepIndicator = "Interactive Guide %d / 5",
     tutorialStep1Title = "Minimalist Sorting & Grouping",
     tutorialStep1Desc = "We preloaded the 4 curated Stitch sample plans. Sort by date/name, group by trip length or destination, or customize hidden filters.",
     tutorialStep1Action = "Try Toggle",
     tutorialStep2Title = "Tap a Card for Details & Share Card",
     tutorialStep2Desc = "Each glass card previews cover photo, date, duration, and budget. Open any plan to craft a shareable image card or export a .zip bundle.",
     tutorialStep2Action = "Preview Card",
+    tutorialStep3DeleteTitle = "Long-Press Delete & Clear Samples",
+    tutorialStep3DeleteDesc = "Long-press any plan card to multi-select and delete. Tap below to clear all demo plans now (samples are also cleared automatically when the guide ends).",
+    tutorialStep3DeleteAction = "Clear Samples",
     tutorialStep3Title = "Quick Create with Center '+'",
-    tutorialStep3Desc = "Tap the glowing center button anytime to upload multiple photos, enter 4 budget categories, and build drag-to-sort or free-text itineraries.",
+    tutorialStep3Desc = "With a clean home screen, tap the glowing center button anytime to upload multiple photos, enter 4 budget categories, and build drag-to-sort or free-text itineraries.",
     tutorialStep3Action = "Got It",
     tutorialStep4Title = "100% Offline · ZIP Backup & Sharing",
     tutorialStep4Desc = "Zero cloud storage. Open Settings to switch Chinese/English, Light/Dark/System theme, and export or unpack .zip travel bundles.",
-    tutorialStep4Action = "Start Now"
+    tutorialStep4Action = "Start Now",
+    samplesClearedToast = "Sample plans cleared — ready for your own trips"
 )
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

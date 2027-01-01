@@ -117,12 +117,13 @@ import kotlin.math.roundToInt
 fun PlansHomeScreen(
     plans: List<TravelPlan>,
     settings: AppSettings,
-    tutorialStep: Int?, // null = off, 0..3 = active step
+    tutorialStep: Int?, // null = off, 0..4 = active step
     onSortChange: (SortOption) -> Unit,
     onGroupChange: (GroupOption) -> Unit,
     onFilterVisibilityChange: (FilterVisibilitySettings) -> Unit,
     onPlanClick: (TravelPlan) -> Unit,
     onDeletePlans: (Set<String>) -> Unit,
+    onClearSamplePlans: () -> Unit,
     onCreateClick: () -> Unit,
     onOpenSettings: () -> Unit,
     onTutorialNext: () -> Unit,
@@ -578,8 +579,9 @@ fun PlansHomeScreen(
                     }
 
                     items(sectionPlans, key = { it.id }) { plan ->
-                        val isSpotlightCard = tutorialStep == 1 &&
-                            (plan.id == "sample-kyoto-autumn" || plan == filteredPlans.firstOrNull())
+                        val isSpotlightCard = (tutorialStep == 1 &&
+                            (plan.id == "sample-kyoto-autumn" || plan == filteredPlans.firstOrNull())) ||
+                            tutorialStep == 2
                         val isSelected = plan.id in selectedPlanIds
                         PlanListCard(
                             plan = plan,
@@ -642,8 +644,8 @@ fun PlansHomeScreen(
             } else {
                 MinimalistBottomBar(
                     activeTab = 0,
-                    highlightCreate = tutorialStep == 2,
-                    highlightSettings = tutorialStep == 3,
+                    highlightCreate = tutorialStep == 3,
+                    highlightSettings = tutorialStep == 4,
                     onPlansClick = {},
                     onCreateClick = onCreateClick,
                     onSettingsClick = onOpenSettings
@@ -685,6 +687,10 @@ fun PlansHomeScreen(
                             } else {
                                 onTutorialNext()
                             }
+                        }
+                        2 -> {
+                            onClearSamplePlans()
+                            onTutorialNext()
                         }
                         else -> onTutorialNext()
                     }
@@ -1124,11 +1130,11 @@ private fun InteractiveTutorialCard(
         listOf(palette.primary, palette.primaryContainer, palette.tertiary.copy(alpha = 0.8f))
     )
 
-    val pointsUp = step <= 1
+    val pointsUp = step <= 2
     val arrowAlign = when (step) {
         0 -> Alignment.Start
-        1 -> Alignment.CenterHorizontally
-        2 -> Alignment.CenterHorizontally
+        1, 2 -> Alignment.CenterHorizontally
+        3 -> Alignment.CenterHorizontally
         else -> Alignment.End
     }
 
@@ -1230,7 +1236,8 @@ private fun InteractiveTutorialCard(
                     val (title, desc) = when (targetStep) {
                         0 -> strings.tutorialStep1Title to strings.tutorialStep1Desc
                         1 -> strings.tutorialStep2Title to strings.tutorialStep2Desc
-                        2 -> strings.tutorialStep3Title to strings.tutorialStep3Desc
+                        2 -> strings.tutorialStep3DeleteTitle to strings.tutorialStep3DeleteDesc
+                        3 -> strings.tutorialStep3Title to strings.tutorialStep3Desc
                         else -> strings.tutorialStep4Title to strings.tutorialStep4Desc
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1258,7 +1265,7 @@ private fun InteractiveTutorialCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        repeat(4) { idx ->
+                        repeat(5) { idx ->
                             val dotWidth by animateDpAsState(
                                 targetValue = if (idx == step) 20.dp else 6.dp,
                                 animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
@@ -1283,7 +1290,7 @@ private fun InteractiveTutorialCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        AnimatedVisibility(visible = step < 3) {
+                        AnimatedVisibility(visible = step < 4) {
                             Text(
                                 text = strings.tutorialNext,
                                 color = palette.onSurfaceVariant,
@@ -1299,7 +1306,8 @@ private fun InteractiveTutorialCard(
                         val actionLabel = when (step) {
                             0 -> strings.tutorialStep1Action
                             1 -> strings.tutorialStep2Action
-                            2 -> strings.tutorialStep3Action
+                            2 -> strings.tutorialStep3DeleteAction
+                            3 -> strings.tutorialStep3Action
                             else -> strings.tutorialStep4Action
                         }
                         GlowingPrimaryButton(

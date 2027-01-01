@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import com.wandertheory.app.data.SampleDataSeeder
 import com.wandertheory.app.data.ShareCardRenderer
 import com.wandertheory.app.data.UnpackedZipPackage
 import com.wandertheory.app.data.WanderRepository
@@ -134,6 +135,17 @@ private fun WanderTheoryApp() {
     fun showToast(msg: String) {
         scope.launch {
             snackbarHostState.showSnackbar(msg)
+        }
+    }
+
+    fun clearDemoSamples(showFeedback: Boolean = false) {
+        val cleaned = plans.filterNot { it.id in SampleDataSeeder.SAMPLE_IDS }
+        if (cleaned.size != plans.size) {
+            plans = cleaned
+            repository.savePlans(cleaned)
+            if (showFeedback) {
+                showToast(strings.samplesClearedToast)
+            }
         }
     }
 
@@ -319,22 +331,30 @@ private fun WanderTheoryApp() {
                                 repository.savePlans(updated)
                                 showToast(String.format(strings.batchDeletedToast, idsToDelete.size))
                             },
+                            onClearSamplePlans = {
+                                clearDemoSamples(showFeedback = true)
+                            },
                             onCreateClick = {
-                                tutorialStep = null
+                                if (tutorialStep != null) {
+                                    tutorialStep = null
+                                    clearDemoSamples(showFeedback = false)
+                                }
                                 route = AppRoute.Editor(null)
                             },
                             onOpenSettings = {
-                                if (tutorialStep == 3) {
+                                if (tutorialStep == 4) {
                                     tutorialStep = null
                                     updateSettings { it.copy(hasCompletedTutorial = true) }
+                                    clearDemoSamples(showFeedback = true)
                                 }
                                 route = AppRoute.Settings
                             },
                             onTutorialNext = {
                                 val next = (tutorialStep ?: 0) + 1
-                                if (next >= 4) {
+                                if (next >= 5) {
                                     tutorialStep = null
                                     updateSettings { it.copy(hasCompletedTutorial = true) }
+                                    clearDemoSamples(showFeedback = true)
                                 } else {
                                     tutorialStep = next
                                 }
@@ -342,6 +362,7 @@ private fun WanderTheoryApp() {
                             onTutorialSkip = {
                                 tutorialStep = null
                                 updateSettings { it.copy(hasCompletedTutorial = true) }
+                                clearDemoSamples(showFeedback = true)
                             },
                             onTutorialDemoPreviewPlan = { plan ->
                                 tutorialStep = 2
@@ -443,6 +464,9 @@ private fun WanderTheoryApp() {
                                 importSharedLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
                             },
                             onReplayTutorial = {
+                                if (plans.none { it.id in SampleDataSeeder.SAMPLE_IDS }) {
+                                    plans = repository.restoreSamplePlans(plans)
+                                }
                                 updateSettings {
                                     it.copy(
                                         filterVisibility = it.filterVisibility.copy(hideAllFilters = false)
