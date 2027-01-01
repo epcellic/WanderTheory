@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import com.wandertheory.app.model.AppSettings
+import com.wandertheory.app.model.CloudAccountState
 import com.wandertheory.app.model.FilterVisibilitySettings
 import com.wandertheory.app.model.GroupOption
 import com.wandertheory.app.model.SortOption
@@ -17,8 +18,44 @@ class WanderRepository(private val context: Context) {
 
     private val prefs = context.getSharedPreferences("wander_theory_prefs", Context.MODE_PRIVATE)
     private val plansFile: File = File(context.filesDir, "wander_plans.json")
+    private val tombstonesFile: File = File(context.filesDir, "wander_tombstones.json")
     val imagesDir: File = File(context.filesDir, "plan_images").apply {
         if (!exists()) mkdirs()
+    }
+
+    fun loadCloudAccount(): CloudAccountState {
+        val dirtySet = prefs.getStringSet("cloud_dirty_ids", emptySet())?.toSet() ?: emptySet()
+        return CloudAccountState(
+            serverUrl = prefs.getString("cloud_server_url", "") ?: "",
+            email = prefs.getString("cloud_email", "") ?: "",
+            authToken = prefs.getString("cloud_auth_token", "") ?: "",
+            lastSyncSeq = prefs.getLong("cloud_last_sync_seq", 0L),
+            dirtyPlanIds = dirtySet,
+            lastSyncedAt = prefs.getLong("cloud_last_synced_at", 0L)
+        )
+    }
+
+    fun saveCloudAccount(account: CloudAccountState) {
+        prefs.edit()
+            .putString("cloud_server_url", account.serverUrl)
+            .putString("cloud_email", account.email)
+            .putString("cloud_auth_token", account.authToken)
+            .putLong("cloud_last_sync_seq", account.lastSyncSeq)
+            .putStringSet("cloud_dirty_ids", account.dirtyPlanIds)
+            .putLong("cloud_last_synced_at", account.lastSyncedAt)
+            .apply()
+    }
+
+    fun loadTombstones(): List<TravelPlan> {
+        if (!tombstonesFile.exists()) return emptyList()
+        return runCatching {
+            PlanJsonSerializer.decodeArchiveOrList(tombstonesFile.readText(Charsets.UTF_8))
+                .filter { it.deletedAt != null }
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveTombstones(tombstones: List<TravelPlan>) {
+        tombstonesFile.writeText(PlanJsonSerializer.encodePlansList(tombstones), Charsets.UTF_8)
     }
 
     fun loadSettings(): AppSettings {

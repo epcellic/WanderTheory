@@ -21,7 +21,7 @@ object PlanJsonSerializer {
             put("type", archiveType)
             put("exportedAt", System.currentTimeMillis())
             put("plans", JSONArray().apply {
-                plans.forEach { put(planToJson(it)) }
+                plans.filter { it.deletedAt == null }.forEach { put(planToJson(it)) }
             })
         }
         return root.toString(2)
@@ -92,6 +92,9 @@ object PlanJsonSerializer {
             })
             put("freeTextDetail", plan.freeTextDetail)
             put("isVisited", plan.isVisited)
+            if (plan.deletedAt != null) {
+                put("deletedAt", plan.deletedAt)
+            }
             put("createdAt", plan.createdAt)
             put("updatedAt", plan.updatedAt)
         }
@@ -163,6 +166,7 @@ object PlanJsonSerializer {
             structuredBlocks = blocks,
             freeTextDetail = obj.optString("freeTextDetail", ""),
             isVisited = obj.optBoolean("isVisited", false),
+            deletedAt = if (obj.has("deletedAt") && !obj.isNull("deletedAt")) obj.optLong("deletedAt") else null,
             createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
             updatedAt = obj.optLong("updatedAt", System.currentTimeMillis())
         )

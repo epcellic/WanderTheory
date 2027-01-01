@@ -11,3 +11,7 @@
 *.jks
 *.keystore
 keystore.properties
+server/config.env
+server/data/
+__pycache__/
+*.pyc

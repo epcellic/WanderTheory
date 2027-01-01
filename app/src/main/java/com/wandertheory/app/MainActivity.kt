@@ -43,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,17 +60,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import com.wandertheory.app.data.CloudSyncClient
 import com.wandertheory.app.data.SampleDataSeeder
 import com.wandertheory.app.data.ShareCardRenderer
+import com.wandertheory.app.data.SyncOutcome
 import com.wandertheory.app.data.UnpackedZipPackage
 import com.wandertheory.app.data.WanderRepository
 import com.wandertheory.app.data.ZipArchiveManager
 import com.wandertheory.app.model.AppSettings
+import com.wandertheory.app.model.CloudAccountState
+import com.wandertheory.app.model.SyncUiStatus
 import com.wandertheory.app.model.TravelPlan
 import com.wandertheory.app.ui.components.AmbientGlassBackground
 import com.wandertheory.app.ui.i18n.AppLanguage
 import com.wandertheory.app.ui.i18n.LocalAppStrings
 import com.wandertheory.app.ui.i18n.stringsFor
+import com.wandertheory.app.ui.screens.CloudAuthDialog
 import com.wandertheory.app.ui.screens.PlanDetailShareScreen
 import com.wandertheory.app.ui.screens.PlanEditorScreen
 import com.wandertheory.app.ui.screens.PlansHomeScreen
@@ -110,7 +116,18 @@ private fun WanderTheoryApp() {
     val initialLoad = remember { repository.loadPlansOrSeedInitial() }
 
     var plans by remember { mutableStateOf(initialLoad.first) }
+    var tombstones by remember { mutableStateOf(repository.loadTombstones()) }
     var settings by remember { mutableStateOf(initialLoad.second) }
+    var cloudAccount by remember { mutableStateOf(repository.loadCloudAccount()) }
+    var syncStatus by remember {
+        mutableStateOf(
+            if (cloudAccount.isLoggedIn) SyncUiStatus.SYNCED else SyncUiStatus.UNLOGGED
+        )
+    }
+    var isSyncRunning by remember { mutableStateOf(false) }
+    var pendingResync by remember { mutableStateOf(false) }
+    var showAuthDialog by remember { mutableStateOf(false) }
+
     var route by remember {
         mutableStateOf<AppRoute>(
             if (initialLoad.second.hasSeenWelcome) AppRoute.Home else AppRoute.Splash
@@ -132,10 +149,112 @@ private fun WanderTheoryApp() {
         repository.saveSettings(updated)
     }
 
+    fun updateCloudAccount(transform: (CloudAccountState) -> CloudAccountState) {
+        val updated = transform(cloudAccount)
+        cloudAccount = updated
+        repository.saveCloudAccount(updated)
+    }
+
     fun showToast(msg: String) {
         scope.launch {
             snackbarHostState.showSnackbar(msg)
         }
+    }
+
+    fun triggerCloudSync(manual: Boolean = false) {
+        if (!cloudAccount.isLoggedIn) {
+            syncStatus = SyncUiStatus.UNLOGGED
+            if (manual) {
+                showAuthDialog = true
+            }
+            return
+        }
+        if (isSyncRunning) {
+            pendingResync = true
+            return
+        }
+        isSyncRunning = true
+        syncStatus = SyncUiStatus.SYNCING
+
+        val accountSnapshot = cloudAccount
+        val liveSnapshot = plans
+        val tombSnapshot = tombstones
+        val dirtyAtStart = accountSnapshot.dirtyPlanIds
+
+        scope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                CloudSyncClient.performTwoWaySync(
+                    account = accountSnapshot,
+                    localLivePlans = liveSnapshot,
+                    localTombstones = tombSnapshot,
+                    imagesDir = repository.imagesDir
+                )
+            }
+            isSyncRunning = false
+            when (outcome) {
+                is SyncOutcome.Success -> {
+                    plans = outcome.mergedLivePlans
+                    tombstones = outcome.mergedTombstones
+                    repository.savePlans(outcome.mergedLivePlans)
+                    repository.saveTombstones(outcome.mergedTombstones)
+                    val remainingDirty = cloudAccount.dirtyPlanIds - dirtyAtStart
+                    updateCloudAccount {
+                        it.copy(
+                            lastSyncSeq = outcome.latestSeq,
+                            dirtyPlanIds = remainingDirty,
+                            lastSyncedAt = System.currentTimeMillis()
+                        )
+                    }
+                    syncStatus = SyncUiStatus.SYNCED
+                    if (manual) {
+                        showToast(strings.syncSuccessToast)
+                    }
+                    if (pendingResync || remainingDirty.isNotEmpty()) {
+                        pendingResync = false
+                        triggerCloudSync(manual = false)
+                    }
+                }
+                is SyncOutcome.Failure -> {
+                    pendingResync = false
+                    syncStatus = SyncUiStatus.ERROR
+                    if (manual || outcome.authExpired) {
+                        showToast(String.format(strings.syncFailedToast, outcome.message))
+                    }
+                }
+            }
+        }
+    }
+
+    // Auto-sync once on startup when logged in
+    LaunchedEffect(cloudAccount.isLoggedIn) {
+        if (cloudAccount.isLoggedIn) {
+            triggerCloudSync(manual = false)
+        } else {
+            syncStatus = SyncUiStatus.UNLOGGED
+        }
+    }
+
+    fun markDirtyAndSync(planIds: Collection<String>) {
+        if (planIds.isEmpty()) return
+        if (cloudAccount.isLoggedIn) {
+            updateCloudAccount { it.copy(dirtyPlanIds = it.dirtyPlanIds + planIds) }
+            triggerCloudSync(manual = false)
+        }
+    }
+
+    fun deletePlansLocallyAndSync(idsToDelete: Set<String>) {
+        if (idsToDelete.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val updatedLive = plans.filterNot { it.id in idsToDelete }
+        val newTombs = idsToDelete.map { id ->
+            TravelPlan(id = id, deletedAt = now, updatedAt = now)
+        }
+        val mergedTombs = (tombstones.filterNot { it.id in idsToDelete }) + newTombs
+        plans = updatedLive
+        tombstones = mergedTombs
+        repository.savePlans(updatedLive)
+        repository.saveTombstones(mergedTombs)
+        markDirtyAndSync(idsToDelete)
     }
 
     fun clearDemoSamples(showFeedback: Boolean = false) {
@@ -145,6 +264,32 @@ private fun WanderTheoryApp() {
             repository.savePlans(cleaned)
             if (showFeedback) {
                 showToast(strings.samplesClearedToast)
+            }
+        }
+    }
+
+    // SAF Launcher: Export cloud archive directly from server (.zip)
+    val exportCloudZipLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        if (uri != null && cloudAccount.isLoggedIn) {
+            scope.launch {
+                val res = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            CloudSyncClient.downloadCloudExportZip(
+                                cloudAccount.serverUrl,
+                                cloudAccount.authToken,
+                                out
+                            )
+                        } ?: com.wandertheory.app.data.SimpleApiResponse(false, "Cannot open file")
+                    }.getOrElse { com.wandertheory.app.data.SimpleApiResponse(false, it.message ?: "Error") }
+                }
+                if (res.ok) {
+                    showToast(strings.exportCloudSuccess)
+                } else {
+                    showToast(String.format(strings.syncFailedToast, res.error))
+                }
             }
         }
     }
@@ -320,15 +465,15 @@ private fun WanderTheoryApp() {
                         PlansHomeScreen(
                             plans = plans,
                             settings = settings,
+                            syncStatus = syncStatus,
                             tutorialStep = tutorialStep,
+                            onSyncClick = { triggerCloudSync(manual = true) },
                             onSortChange = { opt -> updateSettings { it.copy(sortOption = opt) } },
                             onGroupChange = { opt -> updateSettings { it.copy(groupOption = opt) } },
                             onFilterVisibilityChange = { fv -> updateSettings { it.copy(filterVisibility = fv) } },
                             onPlanClick = { plan -> route = AppRoute.Detail(plan.id) },
                             onDeletePlans = { idsToDelete ->
-                                val updated = plans.filterNot { it.id in idsToDelete }
-                                plans = updated
-                                repository.savePlans(updated)
+                                deletePlansLocallyAndSync(idsToDelete)
                                 showToast(String.format(strings.batchDeletedToast, idsToDelete.size))
                             },
                             onSetPlansVisited = { idsToUpdate, visited ->
@@ -338,6 +483,7 @@ private fun WanderTheoryApp() {
                                 }
                                 plans = updated
                                 repository.savePlans(updated)
+                                markDirtyAndSync(idsToUpdate)
                                 showToast(
                                     String.format(
                                         if (visited) strings.batchMovedVisitedToast else strings.batchRestoredVisitedToast,
@@ -399,7 +545,10 @@ private fun WanderTheoryApp() {
                                     listOf(savedPlan) + plans
                                 }
                                 plans = updatedList
+                                tombstones = tombstones.filterNot { it.id == savedPlan.id }
                                 repository.savePlans(updatedList)
+                                repository.saveTombstones(tombstones)
+                                markDirtyAndSync(listOf(savedPlan.id))
                                 route = AppRoute.Detail(savedPlan.id)
                             },
                             onCancel = {
@@ -427,15 +576,14 @@ private fun WanderTheoryApp() {
                                     }
                                     plans = updated
                                     repository.savePlans(updated)
+                                    markDirtyAndSync(listOf(plan.id))
                                     showToast(if (newVisited) strings.movedToVisitedToast else strings.restoredFromVisitedToast)
                                     if (newVisited) {
                                         route = AppRoute.Home
                                     }
                                 },
                                 onDelete = {
-                                    val updated = plans.filterNot { it.id == plan.id }
-                                    plans = updated
-                                    repository.savePlans(updated)
+                                    deletePlansLocallyAndSync(setOf(plan.id))
                                     route = AppRoute.Home
                                 },
                                 onSaveShareCard = {
@@ -477,7 +625,34 @@ private fun WanderTheoryApp() {
                     is AppRoute.Settings -> {
                         SettingsDataScreen(
                             settings = settings,
-                            onLoginClick = { showToast(strings.loginComingSoon) },
+                            cloudAccount = cloudAccount,
+                            syncStatus = syncStatus,
+                            onLoginClick = { showAuthDialog = true },
+                            onSyncNowClick = { triggerCloudSync(manual = true) },
+                            onLogoutClick = {
+                                val oldServer = cloudAccount.serverUrl
+                                val oldToken = cloudAccount.authToken
+                                val oldEmail = cloudAccount.email
+                                scope.launch(Dispatchers.IO) {
+                                    CloudSyncClient.logout(oldServer, oldToken)
+                                }
+                                updateCloudAccount {
+                                    CloudAccountState(
+                                        serverUrl = oldServer,
+                                        email = oldEmail,
+                                        authToken = "",
+                                        lastSyncSeq = 0L,
+                                        dirtyPlanIds = emptySet(),
+                                        lastSyncedAt = 0L
+                                    )
+                                }
+                                syncStatus = SyncUiStatus.UNLOGGED
+                                showToast(strings.authLogoutSuccess)
+                            },
+                            onExportCloudZip = {
+                                val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+                                exportCloudZipLauncher.launch("WanderTheory_Cloud_$stamp.zip")
+                            },
                             onLanguageChange = { lang -> updateSettings { it.copy(language = lang) } },
                             onThemeModeChange = { mode -> updateSettings { it.copy(themeMode = mode) } },
                             onDefaultGroupChange = { g -> updateSettings { it.copy(groupOption = g) } },
@@ -556,6 +731,7 @@ private fun WanderTheoryApp() {
                                     val updated = imported + plans
                                     plans = updated
                                     repository.savePlans(updated)
+                                    markDirtyAndSync(imported.map { it.id })
                                     route = AppRoute.Home
                                     showToast(String.format(strings.importSuccessCount, imported.size))
                                 }
@@ -575,6 +751,7 @@ private fun WanderTheoryApp() {
                                     }
                                     plans = imported
                                     repository.savePlans(imported)
+                                    markDirtyAndSync(imported.map { it.id })
                                     route = AppRoute.Home
                                     showToast(String.format(strings.importSuccessCount, imported.size))
                                 }
@@ -648,6 +825,7 @@ private fun WanderTheoryApp() {
                                     val updated = imported + plans
                                     plans = updated
                                     repository.savePlans(updated)
+                                    markDirtyAndSync(imported.map { it.id })
                                     route = if (imported.size == 1) {
                                         AppRoute.Detail(imported.first().id)
                                     } else {
@@ -664,6 +842,31 @@ private fun WanderTheoryApp() {
                                 Text(strings.cancel, color = palette.onSurfaceVariant)
                             }
                         }
+                    )
+                }
+
+                // Dialog: Email OTP Auth (Login / Register / Reset Password)
+                if (showAuthDialog) {
+                    CloudAuthDialog(
+                        initialServerUrl = cloudAccount.serverUrl,
+                        initialEmail = cloudAccount.email,
+                        onAuthenticated = { url, email, token ->
+                            showAuthDialog = false
+                            // First login sets lastSyncSeq = 0 so ALL local plans (active & visited) merge to cloud!
+                            updateCloudAccount {
+                                CloudAccountState(
+                                    serverUrl = url,
+                                    email = email,
+                                    authToken = token,
+                                    lastSyncSeq = 0L,
+                                    dirtyPlanIds = plans.map { it.id }.toSet(),
+                                    lastSyncedAt = 0L
+                                )
+                            }
+                            showToast(strings.authLoginSuccess)
+                            triggerCloudSync(manual = false)
+                        },
+                        onDismiss = { showAuthDialog = false }
                     )
                 }
             }

@@ -22,10 +22,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
@@ -36,11 +40,13 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.SettingsBrightness
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -59,8 +65,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wandertheory.app.model.AppSettings
+import com.wandertheory.app.model.CloudAccountState
 import com.wandertheory.app.model.FilterVisibilitySettings
 import com.wandertheory.app.model.GroupOption
+import com.wandertheory.app.model.SyncUiStatus
 import com.wandertheory.app.ui.components.GlassCard
 import com.wandertheory.app.ui.components.GlassChip
 import com.wandertheory.app.ui.i18n.AppLanguage
@@ -71,7 +79,12 @@ import com.wandertheory.app.ui.theme.ThemeMode
 @Composable
 fun SettingsDataScreen(
     settings: AppSettings,
+    cloudAccount: CloudAccountState,
+    syncStatus: SyncUiStatus,
     onLoginClick: () -> Unit,
+    onSyncNowClick: () -> Unit,
+    onLogoutClick: () -> Unit,
+    onExportCloudZip: () -> Unit,
     onLanguageChange: (AppLanguage) -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
     onDefaultGroupChange: (GroupOption) -> Unit,
@@ -104,66 +117,174 @@ fun SettingsDataScreen(
                 fontWeight = FontWeight.Bold
             )
 
-            // Account / Login Card (UI entry at top of Settings; backend protocol under discussion)
-            GlassCard(
-                cornerRadius = 22.dp,
-                elevated = true,
-                onClick = onLoginClick,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            // Account / Login Card at top of Settings
+            if (!cloudAccount.isLoggedIn) {
+                GlassCard(
+                    cornerRadius = 22.dp,
+                    elevated = true,
+                    onClick = onLoginClick,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(palette.primaryContainer.copy(alpha = if (palette.isDark) 0.28f else 0.16f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AccountCircle,
+                                    contentDescription = null,
+                                    tint = palette.primary,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = strings.accountLoginTitle,
+                                    color = palette.onSurface,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = strings.accountLoginDesc,
+                                    color = palette.onSurfaceVariant,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.width(8.dp))
+
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(palette.primaryContainer.copy(alpha = if (palette.isDark) 0.28f else 0.16f)),
-                            contentAlignment = Alignment.Center
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(palette.primaryContainer)
+                                .padding(horizontal = 14.dp, vertical = 7.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AccountCircle,
-                                contentDescription = null,
-                                tint = palette.primary,
-                                modifier = Modifier.size(26.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column {
                             Text(
-                                text = strings.accountLoginTitle,
-                                color = palette.onSurface,
-                                fontSize = 16.sp,
+                                text = strings.accountLoginButton,
+                                color = palette.onPrimary,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = strings.accountLoginDesc,
-                                color = palette.onSurfaceVariant,
-                                fontSize = 12.sp
                             )
                         }
                     }
+                }
+            } else {
+                val statusColor = when (syncStatus) {
+                    SyncUiStatus.SYNCED -> palette.emerald
+                    SyncUiStatus.ERROR -> Color(0xFFEF5350)
+                    SyncUiStatus.SYNCING -> palette.primary
+                    SyncUiStatus.UNLOGGED -> palette.outline
+                }
+                val statusLabel = when (syncStatus) {
+                    SyncUiStatus.SYNCED -> strings.syncStatusSynced
+                    SyncUiStatus.ERROR -> strings.syncStatusError
+                    SyncUiStatus.SYNCING -> strings.syncStatusSyncing
+                    SyncUiStatus.UNLOGGED -> strings.syncStatusUnlogged
+                }
+                GlassCard(
+                    cornerRadius = 22.dp,
+                    elevated = true,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(statusColor.copy(alpha = 0.2f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (syncStatus == SyncUiStatus.SYNCING) {
+                                        CircularProgressIndicator(
+                                            color = statusColor,
+                                            strokeWidth = 2.4.dp,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = if (syncStatus == SyncUiStatus.ERROR) Icons.Rounded.CloudOff else Icons.Rounded.CloudDone,
+                                            contentDescription = null,
+                                            tint = statusColor,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        text = cloudAccount.email,
+                                        color = palette.onSurface,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = statusLabel,
+                                        color = statusColor,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
 
-                    Spacer(Modifier.width(8.dp))
-
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(palette.primaryContainer)
-                            .padding(horizontal = 14.dp, vertical = 7.dp)
-                    ) {
-                        Text(
-                            text = strings.accountLoginButton,
-                            color = palette.onPrimary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            GlassChip(
+                                selected = true,
+                                onClick = onSyncNowClick,
+                                accentColor = palette.emerald,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Rounded.Sync, contentDescription = null, tint = palette.emerald, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(strings.authSyncNow, color = palette.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            GlassChip(
+                                selected = false,
+                                onClick = onLogoutClick,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = palette.error, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(strings.authLogout, color = palette.error, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -284,10 +405,20 @@ fun SettingsDataScreen(
                 }
             }
 
-            // Section 3: Local Offline Data (No Cloud)
+            // Section 3: Data Management (Cloud + Local)
             SectionLabel(strings.dataSection)
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    if (cloudAccount.isLoggedIn) {
+                        ActionSettingRow(
+                            icon = Icons.Rounded.CloudDownload,
+                            tint = palette.emerald,
+                            title = strings.exportCloudZipTitle,
+                            subtitle = strings.exportCloudZipDesc,
+                            trailingIcon = Icons.Rounded.Download,
+                            onClick = onExportCloudZip
+                        )
+                    }
                     ActionSettingRow(
                         icon = Icons.Rounded.Archive,
                         tint = palette.primary,

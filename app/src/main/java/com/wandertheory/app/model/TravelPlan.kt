@@ -165,6 +165,7 @@ data class TravelPlan(
     val structuredBlocks: List<ItineraryBlock> = emptyList(),
     val freeTextDetail: String = "",
     val isVisited: Boolean = false,
+    val deletedAt: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
@@ -207,3 +208,22 @@ data class AppSettings(
     val hasCompletedTutorial: Boolean = false,
     val hasSeededSamples: Boolean = false
 )
+
+enum class SyncUiStatus {
+    UNLOGGED,
+    SYNCED,
+    SYNCING,
+    ERROR
+}
+
+data class CloudAccountState(
+    val serverUrl: String = "",
+    val email: String = "",
+    val authToken: String = "",
+    val lastSyncSeq: Long = 0L,
+    val dirtyPlanIds: Set<String> = emptySet(),
+    val lastSyncedAt: Long = 0L
+) {
+    val isLoggedIn: Boolean
+        get() = serverUrl.isNotBlank() && authToken.isNotBlank() && email.isNotBlank()
+}

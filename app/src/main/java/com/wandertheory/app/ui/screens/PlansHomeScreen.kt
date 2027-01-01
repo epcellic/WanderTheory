@@ -58,6 +58,9 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -77,6 +80,7 @@ import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -110,6 +114,7 @@ import com.wandertheory.app.model.DurationBucket
 import com.wandertheory.app.model.FilterVisibilitySettings
 import com.wandertheory.app.model.GroupOption
 import com.wandertheory.app.model.SortOption
+import com.wandertheory.app.model.SyncUiStatus
 import com.wandertheory.app.model.TravelPlan
 import com.wandertheory.app.ui.components.GlassCard
 import com.wandertheory.app.ui.components.GlassChip
@@ -124,7 +129,9 @@ import kotlin.math.roundToInt
 fun PlansHomeScreen(
     plans: List<TravelPlan>,
     settings: AppSettings,
+    syncStatus: SyncUiStatus,
     tutorialStep: Int?, // null = off, 0..4 = active step
+    onSyncClick: () -> Unit,
     onSortChange: (SortOption) -> Unit,
     onGroupChange: (GroupOption) -> Unit,
     onFilterVisibilityChange: (FilterVisibilitySettings) -> Unit,
@@ -290,32 +297,43 @@ fun PlansHomeScreen(
                                 fontWeight = FontWeight.Bold
                             )
 
-                            val filterHighlighted = isFilterDropdownOpen || selectedDurationFilter != null || tutorialStep == 0
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (filterHighlighted) {
-                                            palette.primaryContainer.copy(alpha = if (palette.isDark) 0.30f else 0.16f)
-                                        } else {
-                                            palette.glassSurface
-                                        }
-                                    )
-                                    .border(
-                                        width = if (tutorialStep == 0) 1.6.dp else 1.dp,
-                                        color = if (filterHighlighted) palette.primary else palette.glassBorder,
-                                        shape = CircleShape
-                                    )
-                                    .clickable { isFilterDropdownOpen = !isFilterDropdownOpen },
-                                contentAlignment = Alignment.Center
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Tune,
-                                    contentDescription = strings.filterCustomize,
-                                    tint = palette.primary,
-                                    modifier = Modifier.size(18.dp)
+                                // Sync Status Button (Green=Synced, Red=Offline/Error, Spinner=Syncing)
+                                HomeSyncStatusButton(
+                                    status = syncStatus,
+                                    onClick = onSyncClick
                                 )
+
+                                val filterHighlighted = isFilterDropdownOpen || selectedDurationFilter != null || tutorialStep == 0
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (filterHighlighted) {
+                                                palette.primaryContainer.copy(alpha = if (palette.isDark) 0.30f else 0.16f)
+                                            } else {
+                                                palette.glassSurface
+                                            }
+                                        )
+                                        .border(
+                                            width = if (tutorialStep == 0) 1.6.dp else 1.dp,
+                                            color = if (filterHighlighted) palette.primary else palette.glassBorder,
+                                            shape = CircleShape
+                                        )
+                                        .clickable { isFilterDropdownOpen = !isFilterDropdownOpen },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Tune,
+                                        contentDescription = strings.filterCustomize,
+                                        tint = palette.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -875,6 +893,77 @@ fun PlansHomeScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun HomeSyncStatusButton(
+    status: SyncUiStatus,
+    onClick: () -> Unit
+) {
+    val palette = LocalWanderPalette.current
+    val strings = LocalAppStrings.current
+
+    val accentColor by animateColorAsState(
+        targetValue = when (status) {
+            SyncUiStatus.SYNCED -> Color(0xFF2E9E7B)   // Green: synced
+            SyncUiStatus.ERROR -> Color(0xFFEF5350)    // Red: offline / failed / unreachable
+            SyncUiStatus.SYNCING -> palette.primary    // Spinner: syncing
+            SyncUiStatus.UNLOGGED -> palette.outline   // Muted: not logged in
+        },
+        animationSpec = tween(220),
+        label = "syncStatusColor"
+    )
+    val bgColor = when (status) {
+        SyncUiStatus.SYNCED -> Color(0xFF2E9E7B).copy(alpha = if (palette.isDark) 0.24f else 0.14f)
+        SyncUiStatus.ERROR -> Color(0xFFEF5350).copy(alpha = if (palette.isDark) 0.26f else 0.15f)
+        SyncUiStatus.SYNCING -> palette.primaryContainer.copy(alpha = if (palette.isDark) 0.26f else 0.15f)
+        SyncUiStatus.UNLOGGED -> palette.glassSurface
+    }
+    val borderColor = if (status == SyncUiStatus.UNLOGGED) palette.glassBorder else accentColor.copy(alpha = 0.85f)
+
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .clip(CircleShape)
+            .background(bgColor)
+            .border(1.2.dp, borderColor, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        when (status) {
+            SyncUiStatus.SYNCING -> {
+                CircularProgressIndicator(
+                    color = accentColor,
+                    strokeWidth = 2.2.dp,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            SyncUiStatus.SYNCED -> {
+                Icon(
+                    imageVector = Icons.Rounded.CloudDone,
+                    contentDescription = strings.syncStatusSynced,
+                    tint = accentColor,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+            SyncUiStatus.ERROR -> {
+                Icon(
+                    imageVector = Icons.Rounded.CloudOff,
+                    contentDescription = strings.syncStatusError,
+                    tint = accentColor,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+            SyncUiStatus.UNLOGGED -> {
+                Icon(
+                    imageVector = Icons.Rounded.CloudQueue,
+                    contentDescription = strings.syncStatusUnlogged,
+                    tint = palette.onSurfaceVariant,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+        }
     }
 }
 
