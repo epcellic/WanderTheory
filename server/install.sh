@@ -10,11 +10,16 @@ mkdir -p "$INSTALL_DIR/data"
 cp -f server.py "$INSTALL_DIR/server.py"
 chmod +x "$INSTALL_DIR/server.py"
 
-if [ ! -f "$INSTALL_DIR/config.env" ]; then
+if [ -f "config.env" ]; then
+    cp -f config.env "$INSTALL_DIR/config.env"
+    sed -i "s/^WT_PORT=.*/WT_PORT=${PORT}/" "$INSTALL_DIR/config.env"
+    chmod 600 "$INSTALL_DIR/config.env"
+    echo "[OK] Installed local config.env -> $INSTALL_DIR/config.env"
+elif [ ! -f "$INSTALL_DIR/config.env" ]; then
     cp -f config.env.example "$INSTALL_DIR/config.env"
     sed -i "s/^WT_PORT=.*/WT_PORT=${PORT}/" "$INSTALL_DIR/config.env"
     chmod 600 "$INSTALL_DIR/config.env"
-    echo "[!] Created $INSTALL_DIR/config.env - please edit SMTP_USER and SMTP_PASS!"
+    echo "[!] Created $INSTALL_DIR/config.env from example - please edit SMTP_USER and SMTP_PASS!"
 fi
 
 echo "[2/4] Writing systemd unit /etc/systemd/system/${SERVICE_NAME}.service ..."
@@ -44,5 +49,10 @@ echo "[4/4] Health check:"
 sleep 1
 curl -s "http://127.0.0.1:${PORT}/health" || true
 echo ""
-echo "Done! Next step: edit $INSTALL_DIR/config.env with your QQ SMTP auth code, then run:"
-echo "  sudo systemctl restart ${SERVICE_NAME}"
+
+if grep -q "你的QQ号@qq.com\|your_qq_number@qq.com" "$INSTALL_DIR/config.env"; then
+    echo "[!] Reminder: edit SMTP_USER in $INSTALL_DIR/config.env to your QQ email, then run:"
+    echo "    sudo systemctl restart ${SERVICE_NAME}"
+else
+    echo "[OK] Wander Theory Sync Server is ready on port ${PORT}!"
+fi

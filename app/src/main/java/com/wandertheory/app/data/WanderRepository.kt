@@ -25,8 +25,9 @@ class WanderRepository(private val context: Context) {
 
     fun loadCloudAccount(): CloudAccountState {
         val dirtySet = prefs.getStringSet("cloud_dirty_ids", emptySet())?.toSet() ?: emptySet()
+        val savedUrl = prefs.getString("cloud_server_url", "")?.trim().orEmpty()
         return CloudAccountState(
-            serverUrl = prefs.getString("cloud_server_url", "") ?: "",
+            serverUrl = savedUrl.ifEmpty { CloudSyncClient.DEFAULT_SERVER_URL },
             email = prefs.getString("cloud_email", "") ?: "",
             authToken = prefs.getString("cloud_auth_token", "") ?: "",
             lastSyncSeq = prefs.getLong("cloud_last_sync_seq", 0L),

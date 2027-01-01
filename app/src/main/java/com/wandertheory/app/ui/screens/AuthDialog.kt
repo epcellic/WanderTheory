@@ -1,5 +1,6 @@
 package com.wandertheory.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -79,7 +80,13 @@ fun CloudAuthDialog(
     val scope = rememberCoroutineScope()
 
     var tab by remember { mutableStateOf(AuthTab.LOGIN_PASSWORD) }
-    var serverUrl by remember { mutableStateOf(initialServerUrl) }
+    val normalizedInitial = remember(initialServerUrl) {
+        CloudSyncClient.normalizeServerUrl(initialServerUrl).ifBlank { CloudSyncClient.DEFAULT_SERVER_URL }
+    }
+    var useCustomServer by remember {
+        mutableStateOf(normalizedInitial != CloudSyncClient.DEFAULT_SERVER_URL)
+    }
+    var serverUrl by remember { mutableStateOf(normalizedInitial) }
     var email by remember { mutableStateOf(initialEmail) }
     var code by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -184,18 +191,66 @@ fun CloudAuthDialog(
                     }
                 }
 
-                // Server URL
-                OutlinedTextField(
-                    value = serverUrl,
-                    onValueChange = { serverUrl = it; errorMsg = null },
-                    label = { Text(strings.authServerUrlLabel) },
-                    placeholder = { Text(strings.authServerUrlHint, color = palette.outline, fontSize = 12.sp) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                // Server Selector (Default Server by default, optional Custom Server toggle)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(palette.glassSurfaceElevated)
+                        .border(1.dp, palette.glassBorder, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (useCustomServer) strings.authCustomServerToggle else strings.authDefaultServerBadge,
+                            color = palette.onSurface,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (useCustomServer) {
+                                serverUrl.ifBlank { CloudSyncClient.DEFAULT_SERVER_DISPLAY }
+                            } else {
+                                CloudSyncClient.DEFAULT_SERVER_DISPLAY
+                            },
+                            color = palette.onSurfaceVariant,
+                            fontSize = 11.sp
+                        )
+                    }
+                    Text(
+                        text = if (useCustomServer) strings.authUseDefaultServer else strings.authCustomServerToggle,
+                        color = palette.primary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(palette.primaryContainer.copy(alpha = if (palette.isDark) 0.24f else 0.14f))
+                            .clickable {
+                                useCustomServer = !useCustomServer
+                                if (!useCustomServer) {
+                                    serverUrl = CloudSyncClient.DEFAULT_SERVER_URL
+                                }
+                                errorMsg = null
+                            }
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+
+                AnimatedVisibility(visible = useCustomServer) {
+                    OutlinedTextField(
+                        value = serverUrl,
+                        onValueChange = { serverUrl = it; errorMsg = null },
+                        label = { Text(strings.authServerUrlLabel) },
+                        placeholder = { Text(strings.authServerUrlHint, color = palette.outline, fontSize = 12.sp) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = fieldColors,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 // Email
                 OutlinedTextField(
@@ -238,7 +293,8 @@ fun CloudAuthDialog(
                                 )
                                 .border(1.dp, palette.glassBorder, RoundedCornerShape(14.dp))
                                 .clickable(enabled = canSend) {
-                                    val urlNorm = CloudSyncClient.normalizeServerUrl(serverUrl)
+                                    val activeRawUrl = if (useCustomServer) serverUrl else CloudSyncClient.DEFAULT_SERVER_URL
+                                    val urlNorm = CloudSyncClient.normalizeServerUrl(activeRawUrl)
                                     if (urlNorm.isBlank()) {
                                         errorMsg = strings.authNeedServerUrl
                                         return@clickable
@@ -360,7 +416,8 @@ fun CloudAuthDialog(
                     GlowingPrimaryButton(
                         text = submitLabel,
                         onClick = {
-                            val urlNorm = CloudSyncClient.normalizeServerUrl(serverUrl)
+                            val activeRawUrl = if (useCustomServer) serverUrl else CloudSyncClient.DEFAULT_SERVER_URL
+                            val urlNorm = CloudSyncClient.normalizeServerUrl(activeRawUrl)
                             if (urlNorm.isBlank()) {
                                 errorMsg = strings.authNeedServerUrl
                                 return@GlowingPrimaryButton

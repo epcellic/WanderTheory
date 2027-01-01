@@ -37,6 +37,9 @@ sealed interface SyncOutcome {
 
 object CloudSyncClient {
 
+    const val DEFAULT_SERVER_DISPLAY = "8.210.1.152:8766"
+    const val DEFAULT_SERVER_URL = "http://8.210.1.152:8766"
+
     private val sha256Regex = Regex("^[0-9a-f]{64}$")
 
     private val ipv4PrefixRegex = Regex("^\\d{1,3}(\\.\\d{1,3}){3}(:\\d+)?(/.*)?$")
