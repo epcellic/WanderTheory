@@ -546,6 +546,12 @@ fun PlanEditorScreen(
                         ) {
                             Text(strings.dateModeMonth, color = palette.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
+                        GlassChip(
+                            selected = dateMode == DateMode.UNSPECIFIED,
+                            onClick = { dateMode = DateMode.UNSPECIFIED }
+                        ) {
+                            Text(strings.dateModeNone, color = palette.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
 
                     AnimatedContent(
@@ -668,6 +674,22 @@ fun PlanEditorScreen(
                                             }
                                         }
                                     }
+                                }
+                            }
+                            DateMode.UNSPECIFIED -> {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(palette.glassSurfaceElevated)
+                                        .border(1.dp, palette.glassBorder, RoundedCornerShape(14.dp))
+                                        .padding(horizontal = 14.dp, vertical = 14.dp)
+                                ) {
+                                    Text(
+                                        text = strings.dateModeNoneHint,
+                                        color = palette.onSurfaceVariant,
+                                        fontSize = 13.sp
+                                    )
                                 }
                             }
                         }

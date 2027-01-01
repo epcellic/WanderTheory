@@ -21,7 +21,8 @@ enum class DurationBucket(val order: Int) {
 enum class DateMode {
     SPECIFIC_DAY,
     DATE_RANGE,
-    SPECIFIC_MONTH;
+    SPECIFIC_MONTH,
+    UNSPECIFIED;
 
     companion object {
         fun fromString(value: String?): DateMode =
@@ -40,6 +41,7 @@ data class PlannedDate(
         DateMode.SPECIFIC_DAY -> startDate
         DateMode.DATE_RANGE -> startDate
         DateMode.SPECIFIC_MONTH -> String.format(Locale.US, "%04d-%02d-01", year, month)
+        DateMode.UNSPECIFIED -> "9999-99-99"
     }
 
     fun formatDisplay(strings: AppStrings): String = when (mode) {
@@ -70,6 +72,7 @@ data class PlannedDate(
                 "$m $year (${strings.dateModeMonthShort})"
             }
         }
+        DateMode.UNSPECIFIED -> strings.dateUnsetDisplay
     }
 
     fun formatCompact(strings: AppStrings): String = when (mode) {
@@ -89,6 +92,7 @@ data class PlannedDate(
             if (strings.isChinese) "${year}年${month}月"
             else String.format(Locale.US, "%04d.%02d", year, month)
         }
+        DateMode.UNSPECIFIED -> strings.dateUnsetCompact
     }
 }
 
