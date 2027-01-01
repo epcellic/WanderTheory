@@ -9,6 +9,7 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -54,11 +55,14 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -68,6 +72,7 @@ import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material.icons.rounded.Timelapse
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -84,7 +89,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -123,6 +130,7 @@ fun PlansHomeScreen(
     onFilterVisibilityChange: (FilterVisibilitySettings) -> Unit,
     onPlanClick: (TravelPlan) -> Unit,
     onDeletePlans: (Set<String>) -> Unit,
+    onSetPlansVisited: (Set<String>, Boolean) -> Unit,
     onClearSamplePlans: () -> Unit,
     onCreateClick: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -137,17 +145,27 @@ fun PlansHomeScreen(
     var showCustomizeFiltersDialog by remember { mutableStateOf(false) }
     var selectedPlanIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showBatchDeleteConfirm by remember { mutableStateOf(false) }
+    var isVisitedExpanded by remember { mutableStateOf(false) }
     val isSelectionMode = selectedPlanIds.isNotEmpty()
 
     BackHandler(enabled = isSelectionMode) {
         selectedPlanIds = emptySet()
     }
 
-    val filteredPlans = remember(plans, selectedDurationFilter, settings.sortOption) {
+    val activePlans = remember(plans) { plans.filterNot { it.isVisited } }
+    val visitedPlans = remember(plans, settings.sortOption) {
+        val v = plans.filter { it.isVisited }
+        when (settings.sortOption) {
+            SortOption.BY_DATE -> v.sortedBy { it.plannedDate.sortKey() }
+            SortOption.BY_NAME -> v.sortedBy { it.title.lowercase() }
+        }
+    }
+
+    val filteredPlans = remember(activePlans, selectedDurationFilter, settings.sortOption) {
         val base = if (selectedDurationFilter == null) {
-            plans
+            activePlans
         } else {
-            plans.filter { it.durationBucket == selectedDurationFilter }
+            activePlans.filter { it.durationBucket == selectedDurationFilter }
         }
         when (settings.sortOption) {
             SortOption.BY_DATE -> base.sortedBy { it.plannedDate.sortKey() }
@@ -200,7 +218,10 @@ fun PlansHomeScreen(
                     label = "headerMode"
                 ) { selecting ->
                     if (selecting) {
-                        val allVisibleIds = filteredPlans.map { it.id }.toSet()
+                        val allVisibleIds = buildSet {
+                            filteredPlans.forEach { add(it.id) }
+                            if (isVisitedExpanded) visitedPlans.forEach { add(it.id) }
+                        }
                         val allSelected = allVisibleIds.isNotEmpty() && selectedPlanIds.containsAll(allVisibleIds)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -620,6 +641,136 @@ fun PlansHomeScreen(
                     }
                 }
             }
+
+            // Collapsible "已去过" (Visited) Storage Drawer at the bottom of Home
+            if (visitedPlans.isNotEmpty()) {
+                item(key = "visited_drawer_header") {
+                    val chevronAngle by animateFloatAsState(
+                        targetValue = if (isVisitedExpanded) 180f else 0f,
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                        label = "visitedChevron"
+                    )
+                    GlassCard(
+                        cornerRadius = 20.dp,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                        onClick = { isVisitedExpanded = !isVisitedExpanded },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateItem()
+                            .padding(top = 10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(palette.outline.copy(alpha = 0.22f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.History,
+                                        contentDescription = null,
+                                        tint = palette.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Column {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = strings.visitedSectionTitle,
+                                            color = palette.onSurface,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .background(palette.outline.copy(alpha = 0.22f))
+                                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = "${visitedPlans.size} ${strings.itemCountUnit}",
+                                                color = palette.onSurfaceVariant,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = if (isVisitedExpanded) {
+                                            strings.visitedDrawerHintExpanded
+                                        } else {
+                                            strings.visitedDrawerHintCollapsed
+                                        },
+                                        color = palette.onSurfaceVariant,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+
+                            Icon(
+                                imageVector = Icons.Rounded.ExpandMore,
+                                contentDescription = null,
+                                tint = palette.onSurfaceVariant,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .rotate(chevronAngle)
+                            )
+                        }
+                    }
+                }
+
+                if (isVisitedExpanded) {
+                    items(visitedPlans, key = { "visited_${it.id}" }) { plan ->
+                        val isSelected = plan.id in selectedPlanIds
+                        PlanListCard(
+                            plan = plan,
+                            strings = strings,
+                            highlighted = isSelected,
+                            isSelectionMode = isSelectionMode,
+                            isSelected = isSelected,
+                            onClick = {
+                                if (isSelectionMode) {
+                                    selectedPlanIds = if (isSelected) {
+                                        selectedPlanIds - plan.id
+                                    } else {
+                                        selectedPlanIds + plan.id
+                                    }
+                                } else {
+                                    onPlanClick(plan)
+                                }
+                            },
+                            onLongClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                selectedPlanIds = if (isSelected) {
+                                    selectedPlanIds - plan.id
+                                } else {
+                                    selectedPlanIds + plan.id
+                                }
+                            },
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = tween(240),
+                                fadeOutSpec = tween(180),
+                                placementSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMediumLow
+                                )
+                            )
+                        )
+                    }
+                }
+            }
         }
 
         // Floating Bottom Bar: morphs smoothly into Multi-Select Delete Bar when selecting
@@ -636,9 +787,16 @@ fun PlansHomeScreen(
             label = "bottomBarMode"
         ) { selecting ->
             if (selecting) {
-                MultiSelectDeleteBar(
+                val selectedPlans = plans.filter { it.id in selectedPlanIds }
+                val allSelectedAreVisited = selectedPlans.isNotEmpty() && selectedPlans.all { it.isVisited }
+                MultiSelectActionBar(
                     selectedCount = selectedPlanIds.size,
-                    onCancel = { selectedPlanIds = emptySet() },
+                    allSelectedAreVisited = allSelectedAreVisited,
+                    onToggleVisited = {
+                        val ids = selectedPlanIds
+                        selectedPlanIds = emptySet()
+                        onSetPlansVisited(ids, !allSelectedAreVisited)
+                    },
                     onDeleteClick = { showBatchDeleteConfirm = true }
                 )
             } else {
@@ -743,9 +901,10 @@ fun PlansHomeScreen(
 }
 
 @Composable
-private fun MultiSelectDeleteBar(
+private fun MultiSelectActionBar(
     selectedCount: Int,
-    onCancel: () -> Unit,
+    allSelectedAreVisited: Boolean,
+    onToggleVisited: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
     val palette = LocalWanderPalette.current
@@ -759,44 +918,64 @@ private fun MultiSelectDeleteBar(
             .shadow(elevation = 16.dp, shape = pillShape)
             .clip(pillShape)
             .background(barBg)
-            .border(1.2.dp, palette.error.copy(alpha = 0.55f), pillShape)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .border(1.2.dp, palette.glassBorder, pillShape)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = strings.cancel,
-            color = palette.onSurfaceVariant,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .clickable(onClick = onCancel)
-                .padding(horizontal = 16.dp, vertical = 10.dp)
-        )
-
+        // Move to / Restore from "已去过"
         Row(
             modifier = Modifier
+                .weight(1f)
                 .clip(RoundedCornerShape(999.dp))
-                .background(
-                    if (palette.isDark) Color(0xFFD94A5A) else Color(0xFFCC2E3E)
-                )
+                .background(palette.emerald)
+                .clickable(onClick = onToggleVisited)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = if (allSelectedAreVisited) Icons.Rounded.Undo else Icons.Rounded.CheckCircleOutline,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(17.dp)
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+                text = if (allSelectedAreVisited) strings.restoreFromVisited else strings.moveToVisited,
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        // Batch delete button
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(999.dp))
+                .background(if (palette.isDark) Color(0xFFD94A5A) else Color(0xFFCC2E3E))
                 .clickable(onClick = onDeleteClick)
-                .padding(horizontal = 20.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = Icons.Rounded.DeleteOutline,
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(17.dp)
             )
+            Spacer(Modifier.width(5.dp))
             Text(
                 text = String.format(strings.deleteSelectedFormat, selectedCount),
                 color = Color.White,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -814,127 +993,161 @@ private fun PlanListCard(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalWanderPalette.current
-    GlassCard(
-        cornerRadius = 22.dp,
-        highlighted = highlighted,
-        contentPadding = PaddingValues(12.dp),
-        onClick = onClick,
-        onLongClick = onLongClick,
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+    val visited = plan.isVisited
+    val cardShape = RoundedCornerShape(22.dp)
+
+    Box(modifier = modifier.fillMaxWidth()) {
+        GlassCard(
+            cornerRadius = 22.dp,
+            highlighted = highlighted,
+            contentPadding = PaddingValues(12.dp),
+            onClick = onClick,
+            onLongClick = onLongClick,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            AnimatedVisibility(
-                visible = isSelectionMode,
-                enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.6f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy)),
-                exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.6f)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                        contentDescription = null,
-                        tint = if (isSelected) palette.primary else palette.outline,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(Modifier.width(10.dp))
-                }
-            }
-            Box(
+            Row(
                 modifier = Modifier
-                    .size(72.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .fillMaxWidth()
+                    .alpha(if (visited) 0.72f else 1f),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                PlanImage(
-                    imageFileName = plan.imageFiles.firstOrNull(),
-                    contentDescription = plan.title,
-                    modifier = Modifier.fillMaxSize(),
-                    maxDimensionPx = 400
-                )
-                if (plan.imageFiles.size > 1) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(4.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xAA0E0D22))
-                            .padding(horizontal = 5.dp, vertical = 1.dp)
-                    ) {
-                        Text(
-                            text = "+${plan.imageFiles.size - 1}",
-                            color = Color.White,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
+                AnimatedVisibility(
+                    visible = isSelectionMode,
+                    enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.6f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy)),
+                    exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.6f)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                            contentDescription = null,
+                            tint = if (isSelected) palette.primary else palette.outline,
+                            modifier = Modifier.size(24.dp)
                         )
+                        Spacer(Modifier.width(10.dp))
                     }
                 }
-            }
 
-            Spacer(Modifier.width(12.dp))
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(16.dp))
                 ) {
-                    Text(
-                        text = plan.title.ifBlank { strings.appTitle },
-                        color = palette.onSurface,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+                    PlanImage(
+                        imageFileName = plan.imageFiles.firstOrNull(),
+                        contentDescription = plan.title,
+                        modifier = Modifier.fillMaxSize(),
+                        maxDimensionPx = 400
                     )
-                    if (plan.durationText.isNotBlank()) {
+                    if (plan.imageFiles.size > 1) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(palette.primaryContainer.copy(alpha = if (palette.isDark) 0.24f else 0.14f))
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                                .align(Alignment.BottomEnd)
+                                .padding(4.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xAA0E0D22))
+                                .padding(horizontal = 5.dp, vertical = 1.dp)
                         ) {
                             Text(
-                                text = plan.durationText,
-                                color = palette.primary,
-                                fontSize = 11.sp,
+                                text = "+${plan.imageFiles.size - 1}",
+                                color = Color.White,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
                 }
 
-                val destPart = plan.destination.ifBlank { strings.otherDestination }
-                Text(
-                    text = "${plan.plannedDate.formatDisplay(strings)} · $destPart",
-                    color = palette.onSurfaceVariant,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Spacer(Modifier.width(12.dp))
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = plan.title.ifBlank { strings.appTitle },
+                            color = palette.onSurface,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (visited) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(palette.outline.copy(alpha = 0.35f))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = strings.visitedBadge,
+                                    color = palette.onSurface,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        } else if (plan.durationText.isNotBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(palette.primaryContainer.copy(alpha = if (palette.isDark) 0.24f else 0.14f))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = plan.durationText,
+                                    color = palette.primary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    val destPart = plan.destination.ifBlank { strings.otherDestination }
                     Text(
-                        text = BudgetBreakdown.formatAmount(plan.budget.total),
-                        color = palette.tertiary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
+                        text = "${plan.plannedDate.formatDisplay(strings)} · $destPart",
+                        color = palette.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = palette.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = BudgetBreakdown.formatAmount(plan.budget.total),
+                            color = if (visited) palette.onSurfaceVariant else palette.tertiary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = palette.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
+        }
+
+        // Full-card gray translucent veil overlay representing a visited destination
+        if (visited) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clip(cardShape)
+                    .background(
+                        if (palette.isDark) Color(0x52808496) else Color(0x4A6B7082)
+                    )
+            )
         }
     }
 }

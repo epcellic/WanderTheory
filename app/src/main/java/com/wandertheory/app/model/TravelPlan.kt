@@ -164,6 +164,7 @@ data class TravelPlan(
     val detailMode: DetailMode = DetailMode.STRUCTURED,
     val structuredBlocks: List<ItineraryBlock> = emptyList(),
     val freeTextDetail: String = "",
+    val isVisited: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )

@@ -331,6 +331,20 @@ private fun WanderTheoryApp() {
                                 repository.savePlans(updated)
                                 showToast(String.format(strings.batchDeletedToast, idsToDelete.size))
                             },
+                            onSetPlansVisited = { idsToUpdate, visited ->
+                                val now = System.currentTimeMillis()
+                                val updated = plans.map { p ->
+                                    if (p.id in idsToUpdate) p.copy(isVisited = visited, updatedAt = now) else p
+                                }
+                                plans = updated
+                                repository.savePlans(updated)
+                                showToast(
+                                    String.format(
+                                        if (visited) strings.batchMovedVisitedToast else strings.batchRestoredVisitedToast,
+                                        idsToUpdate.size
+                                    )
+                                )
+                            },
                             onClearSamplePlans = {
                                 clearDemoSamples(showFeedback = true)
                             },
@@ -404,6 +418,20 @@ private fun WanderTheoryApp() {
                                 plan = plan,
                                 onBack = { route = AppRoute.Home },
                                 onEdit = { route = AppRoute.Editor(plan.id) },
+                                onToggleVisited = {
+                                    val newVisited = !plan.isVisited
+                                    val updated = plans.map { p ->
+                                        if (p.id == plan.id) {
+                                            p.copy(isVisited = newVisited, updatedAt = System.currentTimeMillis())
+                                        } else p
+                                    }
+                                    plans = updated
+                                    repository.savePlans(updated)
+                                    showToast(if (newVisited) strings.movedToVisitedToast else strings.restoredFromVisitedToast)
+                                    if (newVisited) {
+                                        route = AppRoute.Home
+                                    }
+                                },
                                 onDelete = {
                                     val updated = plans.filterNot { it.id == plan.id }
                                     plans = updated

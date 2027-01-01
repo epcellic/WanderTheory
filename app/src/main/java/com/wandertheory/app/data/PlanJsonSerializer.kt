@@ -91,6 +91,7 @@ object PlanJsonSerializer {
                 }
             })
             put("freeTextDetail", plan.freeTextDetail)
+            put("isVisited", plan.isVisited)
             put("createdAt", plan.createdAt)
             put("updatedAt", plan.updatedAt)
         }
@@ -161,6 +162,7 @@ object PlanJsonSerializer {
             detailMode = DetailMode.fromString(obj.optString("detailMode")),
             structuredBlocks = blocks,
             freeTextDetail = obj.optString("freeTextDetail", ""),
+            isVisited = obj.optBoolean("isVisited", false),
             createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
             updatedAt = obj.optLong("updatedAt", System.currentTimeMillis())
         )

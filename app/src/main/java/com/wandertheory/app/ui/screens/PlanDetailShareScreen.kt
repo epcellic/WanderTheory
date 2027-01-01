@@ -31,6 +31,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
@@ -40,6 +42,7 @@ import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -77,6 +80,7 @@ fun PlanDetailShareScreen(
     plan: TravelPlan,
     onBack: () -> Unit,
     onEdit: () -> Unit,
+    onToggleVisited: () -> Unit,
     onDelete: () -> Unit,
     onSaveShareCard: () -> Unit,
     onShareCardImage: () -> Unit,
@@ -135,6 +139,26 @@ fun PlanDetailShareScreen(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(if (plan.isVisited) palette.emerald.copy(alpha = 0.24f) else palette.glassSurface)
+                        .border(
+                            1.dp,
+                            if (plan.isVisited) palette.emerald else palette.glassBorder,
+                            CircleShape
+                        )
+                        .clickable(onClick = onToggleVisited),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (plan.isVisited) Icons.Rounded.CheckCircle else Icons.Rounded.CheckCircleOutline,
+                        contentDescription = if (plan.isVisited) strings.restoreFromVisited else strings.moveToVisited,
+                        tint = if (plan.isVisited) palette.emerald else palette.onSurfaceVariant,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .size(38.dp)
@@ -530,6 +554,34 @@ fun PlanDetailShareScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
+            }
+
+            // Move into / Restore from "已去过" full-width frosted button
+            GlassCard(
+                cornerRadius = 999.dp,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                onClick = onToggleVisited,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = if (plan.isVisited) Icons.Rounded.Undo else Icons.Rounded.CheckCircleOutline,
+                        contentDescription = null,
+                        tint = palette.emerald,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = if (plan.isVisited) strings.restoreFromVisited else strings.moveToVisited,
+                        color = palette.onSurface,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
 

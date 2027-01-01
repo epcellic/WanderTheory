@@ -276,6 +276,7 @@ fun PlanEditorScreen(
                         detailMode = detailMode,
                         structuredBlocks = cleanBlocks,
                         freeTextDetail = freeTextDetail.trim(),
+                        isVisited = initialPlan?.isVisited ?: false,
                         createdAt = initialPlan?.createdAt ?: now,
                         updatedAt = now
                     )
