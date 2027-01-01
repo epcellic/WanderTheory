@@ -12,10 +12,12 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -111,6 +113,7 @@ fun AmbientGlassBackground(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
@@ -119,6 +122,7 @@ fun GlassCard(
     highlighted: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = LocalWanderPalette.current
@@ -131,8 +135,9 @@ fun GlassCard(
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val isInteractive = onClick != null || onLongClick != null
     val pressScale by animateFloatAsState(
-        targetValue = if (onClick != null && isPressed) 0.975f else 1f,
+        targetValue = if (isInteractive && isPressed) 0.975f else 1f,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "cardPress"
     )
@@ -180,7 +185,14 @@ fun GlassCard(
                 )
             }
             .let { base ->
-                if (onClick != null) {
+                if (onLongClick != null) {
+                    base.combinedClickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = { onClick?.invoke() },
+                        onLongClick = onLongClick
+                    )
+                } else if (onClick != null) {
                     base.clickable(
                         interactionSource = interactionSource,
                         indication = null,

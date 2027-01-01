@@ -296,6 +296,12 @@ private fun WanderTheoryApp() {
                             onGroupChange = { opt -> updateSettings { it.copy(groupOption = opt) } },
                             onFilterVisibilityChange = { fv -> updateSettings { it.copy(filterVisibility = fv) } },
                             onPlanClick = { plan -> route = AppRoute.Detail(plan.id) },
+                            onDeletePlans = { idsToDelete ->
+                                val updated = plans.filterNot { it.id in idsToDelete }
+                                plans = updated
+                                repository.savePlans(updated)
+                                showToast(String.format(strings.batchDeletedToast, idsToDelete.size))
+                            },
                             onCreateClick = {
                                 tutorialStep = null
                                 route = AppRoute.Editor(null)

@@ -625,7 +625,7 @@ private fun SummaryStatBox(
         Text(
             text = value,
             color = valueColor,
-            fontSize = 16.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

@@ -1,5 +1,6 @@
 package com.wandertheory.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -52,10 +53,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SortByAlpha
@@ -84,6 +90,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -114,6 +122,7 @@ fun PlansHomeScreen(
     onGroupChange: (GroupOption) -> Unit,
     onFilterVisibilityChange: (FilterVisibilitySettings) -> Unit,
     onPlanClick: (TravelPlan) -> Unit,
+    onDeletePlans: (Set<String>) -> Unit,
     onCreateClick: () -> Unit,
     onOpenSettings: () -> Unit,
     onTutorialNext: () -> Unit,
@@ -122,8 +131,16 @@ fun PlansHomeScreen(
 ) {
     val palette = LocalWanderPalette.current
     val strings = LocalAppStrings.current
+    val haptic = LocalHapticFeedback.current
     var selectedDurationFilter by remember { mutableStateOf<DurationBucket?>(null) }
     var showCustomizeFiltersDialog by remember { mutableStateOf(false) }
+    var selectedPlanIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var showBatchDeleteConfirm by remember { mutableStateOf(false) }
+    val isSelectionMode = selectedPlanIds.isNotEmpty()
+
+    BackHandler(enabled = isSelectionMode) {
+        selectedPlanIds = emptySet()
+    }
 
     val filteredPlans = remember(plans, selectedDurationFilter, settings.sortOption) {
         val base = if (selectedDurationFilter == null) {
@@ -171,82 +188,150 @@ fun PlansHomeScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Minimalist top brand banner + poetic quote
+            // Minimalist top header (morphs smoothly into Multi-Select bar when long-pressed)
             item(key = "home_header") {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = strings.homeHeading,
-                                color = palette.onSurface,
-                                fontSize = 26.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = strings.sloganPrimary,
-                                color = palette.onSurfaceVariant,
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
+                AnimatedContent(
+                    targetState = isSelectionMode,
+                    transitionSpec = {
+                        (fadeIn(tween(200)) + slideInVertically(tween(200)) { -it / 4 }) togetherWith
+                            (fadeOut(tween(150)) + slideOutVertically(tween(150)) { it / 4 })
+                    },
+                    label = "headerMode"
+                ) { selecting ->
+                    if (selecting) {
+                        val allVisibleIds = filteredPlans.map { it.id }.toSet()
+                        val allSelected = allVisibleIds.isNotEmpty() && selectedPlanIds.containsAll(allVisibleIds)
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            GlassChip(
-                                selected = settings.filterVisibility.hideAllFilters,
-                                onClick = {
-                                    onFilterVisibilityChange(
-                                        settings.filterVisibility.copy(
-                                            hideAllFilters = !settings.filterVisibility.hideAllFilters
-                                        )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(palette.glassSurface)
+                                        .border(1.dp, palette.glassBorder, CircleShape)
+                                        .clickable { selectedPlanIds = emptySet() },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = strings.cancel,
+                                        tint = palette.onSurface,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
-                            ) {
-                                Icon(
-                                    imageVector = if (settings.filterVisibility.hideAllFilters) {
-                                        Icons.Rounded.Visibility
-                                    } else {
-                                        Icons.Rounded.VisibilityOff
-                                    },
-                                    contentDescription = null,
-                                    tint = palette.primary,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
                                 Text(
-                                    text = if (settings.filterVisibility.hideAllFilters) {
-                                        strings.filterToggleShow
-                                    } else {
-                                        strings.filterToggleHide
-                                    },
+                                    text = String.format(strings.selectedCountFormat, selectedPlanIds.size),
                                     color = palette.onSurface,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
 
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(palette.glassSurface)
-                                    .border(1.dp, palette.glassBorder, CircleShape)
-                                    .clickable { showCustomizeFiltersDialog = true },
-                                contentAlignment = Alignment.Center
+                            GlassChip(
+                                selected = allSelected,
+                                onClick = {
+                                    selectedPlanIds = if (allSelected) emptySet() else allVisibleIds
+                                }
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Tune,
-                                    contentDescription = strings.filterCustomize,
+                                    imageVector = Icons.Rounded.DoneAll,
+                                    contentDescription = null,
                                     tint = palette.primary,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(15.dp)
                                 )
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = if (allSelected) strings.deselectAll else strings.selectAll,
+                                    color = palette.onSurface,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    } else {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = strings.homeHeading,
+                                        color = palette.onSurface,
+                                        fontSize = 26.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = strings.sloganPrimary,
+                                        color = palette.onSurfaceVariant,
+                                        fontSize = 12.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    GlassChip(
+                                        selected = settings.filterVisibility.hideAllFilters,
+                                        onClick = {
+                                            onFilterVisibilityChange(
+                                                settings.filterVisibility.copy(
+                                                    hideAllFilters = !settings.filterVisibility.hideAllFilters
+                                                )
+                                            )
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = if (settings.filterVisibility.hideAllFilters) {
+                                                Icons.Rounded.Visibility
+                                            } else {
+                                                Icons.Rounded.VisibilityOff
+                                            },
+                                            contentDescription = null,
+                                            tint = palette.primary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = if (settings.filterVisibility.hideAllFilters) {
+                                                strings.filterToggleShow
+                                            } else {
+                                                strings.filterToggleHide
+                                            },
+                                            color = palette.onSurface,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(palette.glassSurface)
+                                            .border(1.dp, palette.glassBorder, CircleShape)
+                                            .clickable { showCustomizeFiltersDialog = true },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Tune,
+                                            contentDescription = strings.filterCustomize,
+                                            tint = palette.primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -495,11 +580,32 @@ fun PlansHomeScreen(
                     items(sectionPlans, key = { it.id }) { plan ->
                         val isSpotlightCard = tutorialStep == 1 &&
                             (plan.id == "sample-kyoto-autumn" || plan == filteredPlans.firstOrNull())
+                        val isSelected = plan.id in selectedPlanIds
                         PlanListCard(
                             plan = plan,
                             strings = strings,
-                            highlighted = isSpotlightCard,
-                            onClick = { onPlanClick(plan) },
+                            highlighted = isSpotlightCard || isSelected,
+                            isSelectionMode = isSelectionMode,
+                            isSelected = isSelected,
+                            onClick = {
+                                if (isSelectionMode) {
+                                    selectedPlanIds = if (isSelected) {
+                                        selectedPlanIds - plan.id
+                                    } else {
+                                        selectedPlanIds + plan.id
+                                    }
+                                } else {
+                                    onPlanClick(plan)
+                                }
+                            },
+                            onLongClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                selectedPlanIds = if (isSelected) {
+                                    selectedPlanIds - plan.id
+                                } else {
+                                    selectedPlanIds + plan.id
+                                }
+                            },
                             modifier = Modifier.animateItem(
                                 fadeInSpec = tween(260),
                                 fadeOutSpec = tween(180),
@@ -514,23 +620,40 @@ fun PlansHomeScreen(
             }
         }
 
-        // Minimalist Floating Bottom Navigation Bar: Left Plans | Center '+' | Right Settings
-        MinimalistBottomBar(
-            activeTab = 0,
-            highlightCreate = tutorialStep == 2,
-            highlightSettings = tutorialStep == 3,
-            onPlansClick = {},
-            onCreateClick = onCreateClick,
-            onSettingsClick = onOpenSettings,
+        // Floating Bottom Bar: morphs smoothly into Multi-Select Delete Bar when selecting
+        AnimatedContent(
+            targetState = isSelectionMode,
+            transitionSpec = {
+                (slideInVertically(tween(240)) { it / 2 } + fadeIn(tween(220))) togetherWith
+                    (slideOutVertically(tween(180)) { it / 2 } + fadeOut(tween(150)))
+            },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp)
-        )
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            label = "bottomBarMode"
+        ) { selecting ->
+            if (selecting) {
+                MultiSelectDeleteBar(
+                    selectedCount = selectedPlanIds.size,
+                    onCancel = { selectedPlanIds = emptySet() },
+                    onDeleteClick = { showBatchDeleteConfirm = true }
+                )
+            } else {
+                MinimalistBottomBar(
+                    activeTab = 0,
+                    highlightCreate = tutorialStep == 2,
+                    highlightSettings = tutorialStep == 3,
+                    onPlansClick = {},
+                    onCreateClick = onCreateClick,
+                    onSettingsClick = onOpenSettings
+                )
+            }
+        }
 
         // Animated Opaque Interactive Tutorial Overlay (all 4 steps animated!)
         AnimatedVisibility(
-            visible = tutorialStep != null,
+            visible = tutorialStep != null && !isSelectionMode,
             enter = fadeIn(tween(260)) + scaleIn(
                 initialScale = 0.92f,
                 animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
@@ -579,6 +702,98 @@ fun PlansHomeScreen(
             onDismiss = { showCustomizeFiltersDialog = false }
         )
     }
+
+    if (showBatchDeleteConfirm && selectedPlanIds.isNotEmpty()) {
+        val count = selectedPlanIds.size
+        AlertDialog(
+            onDismissRequest = { showBatchDeleteConfirm = false },
+            containerColor = if (palette.isDark) Color(0xFF171633) else Color.White,
+            titleContentColor = palette.onSurface,
+            textContentColor = palette.onSurfaceVariant,
+            title = {
+                Text(
+                    text = String.format(strings.batchDeleteConfirmTitle, count),
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = { Text(strings.batchDeleteConfirmDesc) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val toDelete = selectedPlanIds
+                    showBatchDeleteConfirm = false
+                    selectedPlanIds = emptySet()
+                    onDeletePlans(toDelete)
+                }) {
+                    Text(strings.delete, color = palette.error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBatchDeleteConfirm = false }) {
+                    Text(strings.cancel, color = palette.onSurfaceVariant)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun MultiSelectDeleteBar(
+    selectedCount: Int,
+    onCancel: () -> Unit,
+    onDeleteClick: () -> Unit
+) {
+    val palette = LocalWanderPalette.current
+    val strings = LocalAppStrings.current
+    val pillShape = RoundedCornerShape(999.dp)
+    val barBg = if (palette.isDark) Color(0xFF171633) else Color(0xFFFFFFFF)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(elevation = 16.dp, shape = pillShape)
+            .clip(pillShape)
+            .background(barBg)
+            .border(1.2.dp, palette.error.copy(alpha = 0.55f), pillShape)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = strings.cancel,
+            color = palette.onSurfaceVariant,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .clickable(onClick = onCancel)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+        )
+
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(
+                    if (palette.isDark) Color(0xFFD94A5A) else Color(0xFFCC2E3E)
+                )
+                .clickable(onClick = onDeleteClick)
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.DeleteOutline,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = String.format(strings.deleteSelectedFormat, selectedCount),
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
 }
 
 @Composable
@@ -586,7 +801,10 @@ private fun PlanListCard(
     plan: TravelPlan,
     strings: AppStrings,
     highlighted: Boolean,
+    isSelectionMode: Boolean,
+    isSelected: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalWanderPalette.current
@@ -595,12 +813,28 @@ private fun PlanListCard(
         highlighted = highlighted,
         contentPadding = PaddingValues(12.dp),
         onClick = onClick,
+        onLongClick = onLongClick,
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            AnimatedVisibility(
+                visible = isSelectionMode,
+                enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.6f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy)),
+                exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.6f)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                        contentDescription = null,
+                        tint = if (isSelected) palette.primary else palette.outline,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                }
+            }
             Box(
                 modifier = Modifier
                     .size(72.dp)
