@@ -1,5 +1,12 @@
 package com.wandertheory.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,6 +86,8 @@ fun PlanDetailShareScreen(
     val strings = LocalAppStrings.current
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var previewPhotoFile by remember { mutableStateOf<String?>(null) }
+    var cardVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(plan.id) { cardVisible = true }
 
     Column(
         modifier = Modifier
@@ -167,7 +177,14 @@ fun PlanDetailShareScreen(
                 .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Crafted WanderGlass Share Card Preview (faithful to Stitch PlanDetailShare.html)
+            // Crafted WanderGlass Share Card Preview (animated spring entrance!)
+            AnimatedVisibility(
+                visible = cardVisible,
+                enter = fadeIn(tween(320)) + scaleIn(
+                    initialScale = 0.94f,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+                ) + slideInVertically(tween(300)) { it / 10 }
+            ) {
             GlassCard(
                 cornerRadius = 26.dp,
                 elevated = true,
@@ -433,6 +450,12 @@ fun PlanDetailShareScreen(
             }
 
             // Share & Export Action Buttons
+            }
+            AnimatedVisibility(
+                visible = cardVisible,
+                enter = fadeIn(tween(380, delayMillis = 90)) + slideInVertically(tween(340, delayMillis = 90)) { it / 4 }
+            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             GlowingPrimaryButton(
                 text = strings.saveShareCard,
                 onClick = onSaveShareCard,
@@ -511,6 +534,8 @@ fun PlanDetailShareScreen(
             }
 
             Spacer(Modifier.height(20.dp))
+            }
+            }
         }
     }
 

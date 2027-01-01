@@ -8,6 +8,18 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -213,7 +225,46 @@ private fun WanderTheoryApp() {
             }
 
             AmbientGlassBackground {
-                when (val currentRoute = route) {
+                AnimatedContent(
+                    targetState = route,
+                    transitionSpec = {
+                        when {
+                            initialState is AppRoute.Splash && targetState is AppRoute.Home -> {
+                                (fadeIn(tween(340)) + scaleIn(initialScale = 0.96f, animationSpec = tween(340))) togetherWith
+                                    (fadeOut(tween(260)) + scaleOut(targetScale = 1.04f, animationSpec = tween(260)))
+                            }
+                            targetState is AppRoute.Editor -> {
+                                (slideInVertically(tween(300, easing = FastOutSlowInEasing)) { it / 3 } + fadeIn(tween(260))) togetherWith
+                                    (fadeOut(tween(180)) + scaleOut(targetScale = 0.97f, animationSpec = tween(200)))
+                            }
+                            initialState is AppRoute.Editor -> {
+                                (fadeIn(tween(240)) + scaleIn(initialScale = 0.97f, animationSpec = tween(240))) togetherWith
+                                    (slideOutVertically(tween(260, easing = FastOutSlowInEasing)) { it / 3 } + fadeOut(tween(200)))
+                            }
+                            targetState is AppRoute.Detail -> {
+                                (slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(240))) togetherWith
+                                    (slideOutHorizontally(tween(240)) { -it / 4 } + fadeOut(tween(180)))
+                            }
+                            initialState is AppRoute.Detail && targetState is AppRoute.Home -> {
+                                (slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 4 } + fadeIn(tween(220))) togetherWith
+                                    (slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 2 } + fadeOut(tween(200)))
+                            }
+                            targetState is AppRoute.Settings -> {
+                                (slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 3 } + fadeIn(tween(220))) togetherWith
+                                    (slideOutHorizontally(tween(220)) { -it / 4 } + fadeOut(tween(180)))
+                            }
+                            initialState is AppRoute.Settings && targetState is AppRoute.Home -> {
+                                (slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 3 } + fadeIn(tween(220))) togetherWith
+                                    (slideOutHorizontally(tween(220)) { it / 4 } + fadeOut(tween(180)))
+                            }
+                            else -> {
+                                fadeIn(tween(260)) togetherWith fadeOut(tween(200))
+                            }
+                        }
+                    },
+                    label = "routeTransition"
+                ) { currentRoute ->
+                when (currentRoute) {
                     is AppRoute.Splash -> {
                         SplashWelcomeScreen(
                             currentLanguage = settings.language,
@@ -388,6 +439,7 @@ private fun WanderTheoryApp() {
                             onCreateClick = { route = AppRoute.Editor(null) }
                         )
                     }
+                }
                 }
 
                 // Snackbar host floating above nav bar

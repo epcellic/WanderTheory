@@ -1,10 +1,29 @@
 package com.wandertheory.app.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -30,6 +50,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.LocationOn
@@ -38,6 +60,7 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material.icons.rounded.Timelapse
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.Visibility
@@ -56,11 +79,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wandertheory.app.model.AppSettings
@@ -77,6 +103,7 @@ import com.wandertheory.app.ui.components.PlanImage
 import com.wandertheory.app.ui.i18n.AppStrings
 import com.wandertheory.app.ui.i18n.LocalAppStrings
 import com.wandertheory.app.ui.theme.LocalWanderPalette
+import kotlin.math.roundToInt
 
 @Composable
 fun PlansHomeScreen(
@@ -145,7 +172,7 @@ fun PlansHomeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Minimalist top brand banner + poetic quote
-            item {
+            item(key = "home_header") {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -172,7 +199,6 @@ fun PlansHomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Toggle hide/show all top filters
                             GlassChip(
                                 selected = settings.filterVisibility.hideAllFilters,
                                 onClick = {
@@ -206,7 +232,6 @@ fun PlansHomeScreen(
                                 )
                             }
 
-                            // Granular customize hidden filters icon button
                             Box(
                                 modifier = Modifier
                                     .size(34.dp)
@@ -229,14 +254,14 @@ fun PlansHomeScreen(
             }
 
             // Top-left collapsible filter / sort / group bar
-            item {
+            item(key = "filter_bar") {
                 val fv = settings.filterVisibility
                 val anyVisible = !fv.hideAllFilters &&
                     (!fv.hideSortControls || !fv.hideGroupControls || !fv.hideDurationFilterChips)
                 AnimatedVisibility(
                     visible = anyVisible,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
+                    enter = fadeIn(tween(240)) + expandVertically(spring(stiffness = Spring.StiffnessMediumLow)),
+                    exit = fadeOut(tween(180)) + shrinkVertically(tween(200))
                 ) {
                     GlassCard(
                         cornerRadius = 20.dp,
@@ -245,7 +270,6 @@ fun PlansHomeScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            // Row 1: Sort & Group aligned to top-left
                             if (!fv.hideSortControls || !fv.hideGroupControls) {
                                 Row(
                                     modifier = Modifier
@@ -355,7 +379,6 @@ fun PlansHomeScreen(
                                 }
                             }
 
-                            // Row 2: Quick duration filter chips
                             if (!fv.hideDurationFilterChips) {
                                 Row(
                                     modifier = Modifier
@@ -397,12 +420,12 @@ fun PlansHomeScreen(
                 }
             }
 
-            // Empty state
             if (groupedSections.isEmpty()) {
-                item {
+                item(key = "empty_state") {
                     GlassCard(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .animateItem()
                             .padding(top = 24.dp),
                         contentPadding = PaddingValues(28.dp)
                     ) {
@@ -438,6 +461,10 @@ fun PlansHomeScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .animateItem(
+                                    fadeInSpec = tween(220),
+                                    placementSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                                )
                                 .padding(top = 6.dp, bottom = 2.dp, start = 4.dp, end = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
@@ -472,7 +499,15 @@ fun PlansHomeScreen(
                             plan = plan,
                             strings = strings,
                             highlighted = isSpotlightCard,
-                            onClick = { onPlanClick(plan) }
+                            onClick = { onPlanClick(plan) },
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = tween(260),
+                                fadeOutSpec = tween(180),
+                                placementSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMediumLow
+                                )
+                            )
                         )
                     }
                 }
@@ -493,13 +528,25 @@ fun PlansHomeScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp)
         )
 
-        // Interactive Tap-through Tutorial Overlay
-        if (tutorialStep != null) {
+        // Animated Opaque Interactive Tutorial Overlay (all 4 steps animated!)
+        AnimatedVisibility(
+            visible = tutorialStep != null,
+            enter = fadeIn(tween(260)) + scaleIn(
+                initialScale = 0.92f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+            ),
+            exit = fadeOut(tween(200)) + scaleOut(targetScale = 0.94f, animationSpec = tween(180)),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(start = 16.dp, end = 16.dp, bottom = 92.dp)
+        ) {
+            val activeStep = tutorialStep ?: 0
             val sampleForPreview = plans.firstOrNull { it.id == "sample-kyoto-autumn" } ?: plans.firstOrNull()
             InteractiveTutorialCard(
-                step = tutorialStep,
+                step = activeStep,
                 onActionClick = {
-                    when (tutorialStep) {
+                    when (activeStep) {
                         0 -> {
                             val nextGroup = if (settings.groupOption == GroupOption.BY_DURATION) {
                                 GroupOption.BY_LOCATION
@@ -520,23 +567,11 @@ fun PlansHomeScreen(
                     }
                 },
                 onNext = onTutorialNext,
-                onSkip = onTutorialSkip,
-                modifier = Modifier
-                    .align(
-                        if (tutorialStep <= 1) Alignment.BottomCenter else Alignment.TopCenter
-                    )
-                    .let { m ->
-                        if (tutorialStep <= 1) {
-                            m.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 92.dp)
-                        } else {
-                            m.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 74.dp)
-                        }
-                    }
+                onSkip = onTutorialSkip
             )
         }
     }
 
-    // Customize hidden filters dialog
     if (showCustomizeFiltersDialog) {
         FilterVisibilityDialog(
             visibility = settings.filterVisibility,
@@ -551,7 +586,8 @@ private fun PlanListCard(
     plan: TravelPlan,
     strings: AppStrings,
     highlighted: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val palette = LocalWanderPalette.current
     GlassCard(
@@ -559,13 +595,12 @@ private fun PlanListCard(
         highlighted = highlighted,
         contentPadding = PaddingValues(12.dp),
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Cover thumbnail
             Box(
                 modifier = Modifier
                     .size(72.dp)
@@ -678,9 +713,31 @@ fun MinimalistBottomBar(
     val strings = LocalAppStrings.current
     val pillShape = RoundedCornerShape(999.dp)
 
+    // Animated pulse ring for Step 3 ('+') and Step 4 ('Settings')
+    val infinite = rememberInfiniteTransition(label = "navPulse")
+    val ringProgress by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "ringProgress"
+    )
+    val breatheScale by infinite.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(750, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "breatheScale"
+    )
+
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .shadow(elevation = 14.dp, shape = pillShape)
             .clip(pillShape)
             .background(palette.navBarBackground)
             .border(1.dp, palette.glassBorder, pillShape)
@@ -694,32 +751,49 @@ fun MinimalistBottomBar(
             label = strings.navPlans,
             selected = activeTab == 0,
             highlighted = false,
+            pulseScale = 1f,
             onClick = onPlansClick,
             modifier = Modifier.weight(1f)
         )
 
-        // Center: Glowing '+' Quick Create button
+        // Center: Glowing '+' Quick Create button with animated sonar ring when highlighted
         Box(
-            modifier = Modifier
-                .size(52.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.linearGradient(listOf(palette.primaryContainer, palette.primary))
-                )
-                .border(
-                    width = if (highlightCreate) 2.5.dp else 1.dp,
-                    color = if (highlightCreate) palette.tertiary else palette.glassSpecularTop,
-                    shape = CircleShape
-                )
-                .clickable(onClick = onCreateClick),
+            modifier = Modifier.size(62.dp),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Add,
-                contentDescription = strings.navNewPlan,
-                tint = palette.onPrimary,
-                modifier = Modifier.size(28.dp)
-            )
+            if (highlightCreate) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val radius = (size.minDimension / 2f) * (0.72f + 0.32f * ringProgress)
+                    drawCircle(
+                        color = palette.tertiary.copy(alpha = (1f - ringProgress) * 0.85f),
+                        radius = radius,
+                        style = Stroke(width = 4f)
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .scale(if (highlightCreate) breatheScale else 1f)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.linearGradient(listOf(palette.primaryContainer, palette.primary))
+                    )
+                    .border(
+                        width = if (highlightCreate) 2.5.dp else 1.dp,
+                        color = if (highlightCreate) palette.tertiary else palette.glassSpecularTop,
+                        shape = CircleShape
+                    )
+                    .clickable(onClick = onCreateClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = strings.navNewPlan,
+                    tint = palette.onPrimary,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
         }
 
         // Right: Settings
@@ -728,6 +802,7 @@ fun MinimalistBottomBar(
             label = strings.navSettings,
             selected = activeTab == 1,
             highlighted = highlightSettings,
+            pulseScale = if (highlightSettings) breatheScale else 1f,
             onClick = onSettingsClick,
             modifier = Modifier.weight(1f)
         )
@@ -740,21 +815,34 @@ private fun NavBarTabItem(
     label: String,
     selected: Boolean,
     highlighted: Boolean,
+    pulseScale: Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalWanderPalette.current
-    val tint = when {
-        highlighted -> palette.tertiary
-        selected -> palette.primary
-        else -> palette.onSurfaceVariant
-    }
+    val tint by animateColorAsState(
+        targetValue = when {
+            highlighted -> palette.tertiary
+            selected -> palette.primary
+            else -> palette.onSurfaceVariant
+        },
+        animationSpec = tween(220),
+        label = "tabTint"
+    )
 
     Column(
         modifier = modifier
+            .scale(pulseScale)
             .clip(RoundedCornerShape(16.dp))
+            .let { base ->
+                if (highlighted) {
+                    base
+                        .background(palette.tertiary.copy(alpha = 0.16f))
+                        .border(1.2.dp, palette.tertiary.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
+                } else base
+            }
             .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
+            .padding(vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(
@@ -783,107 +871,248 @@ private fun InteractiveTutorialCard(
     val palette = LocalWanderPalette.current
     val strings = LocalAppStrings.current
 
-    val (title, desc, actionLabel) = when (step) {
-        0 -> Triple(strings.tutorialStep1Title, strings.tutorialStep1Desc, strings.tutorialStep1Action)
-        1 -> Triple(strings.tutorialStep2Title, strings.tutorialStep2Desc, strings.tutorialStep2Action)
-        2 -> Triple(strings.tutorialStep3Title, strings.tutorialStep3Desc, strings.tutorialStep3Action)
-        else -> Triple(strings.tutorialStep4Title, strings.tutorialStep4Desc, strings.tutorialStep4Action)
-    }
-
-    val cardShape = RoundedCornerShape(24.dp)
-    val cardBg = if (palette.isDark) Color(0xFF171633) else Color(0xFFFFFFFF)
-    val borderBrush = Brush.linearGradient(
-        listOf(palette.primary, palette.primaryContainer, palette.tertiary.copy(alpha = 0.75f))
+    // Continuous gentle bobbing animation for the directional pointer badge
+    val infinite = rememberInfiniteTransition(label = "tutorialPointer")
+    val bobPx by infinite.animateFloat(
+        initialValue = -5f,
+        targetValue = 5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(680, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bobPx"
     )
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .shadow(elevation = 18.dp, shape = cardShape)
-            .clip(cardShape)
-            .background(cardBg)
-            .border(1.5.dp, borderBrush, cardShape)
-            .padding(18.dp)
+    val cardShape = RoundedCornerShape(24.dp)
+    // 100% solid opaque card background (zero see-through!)
+    val cardBg = if (palette.isDark) Color(0xFF171633) else Color(0xFFFFFFFF)
+    val borderBrush = Brush.linearGradient(
+        listOf(palette.primary, palette.primaryContainer, palette.tertiary.copy(alpha = 0.8f))
+    )
+
+    val pointsUp = step <= 1
+    val arrowAlign = when (step) {
+        0 -> Alignment.Start
+        1 -> Alignment.CenterHorizontally
+        2 -> Alignment.CenterHorizontally
+        else -> Alignment.End
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        // Animated upward bouncing pointer cue for Step 1 (Filters) & Step 2 (Sample Cards)
+        AnimatedVisibility(
+            visible = pointsUp,
+            enter = fadeIn(tween(220)) + expandVertically(),
+            exit = fadeOut(tween(150)) + shrinkVertically()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 28.dp, vertical = 4.dp),
+                contentAlignment = when (arrowAlign) {
+                    Alignment.Start -> Alignment.CenterStart
+                    Alignment.End -> Alignment.CenterEnd
+                    else -> Alignment.Center
+                }
             ) {
-                Text(
-                    text = String.format(strings.tutorialStepIndicator, step + 1),
-                    color = palette.tertiary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = strings.tutorialSkip,
-                    color = palette.onSurfaceVariant,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onSkip)
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                )
+                        .offset { IntOffset(0, bobPx.roundToInt()) }
+                        .shadow(8.dp, RoundedCornerShape(999.dp))
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(palette.tertiary)
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ArrowUpward,
+                        contentDescription = null,
+                        tint = Color(0xFF1A1200),
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.TouchApp,
+                        contentDescription = null,
+                        tint = Color(0xFF1A1200),
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
             }
+        }
 
-            Text(
-                text = title,
-                color = palette.onSurface,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
-            )
+        // Main 100% Opaque Card with animated step-by-step transitions
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(elevation = 20.dp, shape = cardShape)
+                .clip(cardShape)
+                .background(cardBg)
+                .border(1.5.dp, borderBrush, cardShape)
+                .padding(18.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = String.format(strings.tutorialStepIndicator, step + 1),
+                        color = palette.tertiary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = strings.tutorialSkip,
+                        color = palette.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onSkip)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
 
-            Text(
-                text = desc,
-                color = palette.onSurfaceVariant,
-                fontSize = 13.sp,
-                lineHeight = 20.sp
-            )
-
-            Spacer(Modifier.height(2.dp))
-
-            // Progress dots + Compact action row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    repeat(4) { idx ->
-                        Box(
-                            modifier = Modifier
-                                .height(6.dp)
-                                .width(if (idx == step) 18.dp else 6.dp)
-                                .clip(RoundedCornerShape(99.dp))
-                                .background(
-                                    if (idx == step) palette.primary else palette.outline.copy(alpha = 0.45f)
-                                )
+                // Animated step title & description swap with directional slide + fade
+                AnimatedContent(
+                    targetState = step,
+                    transitionSpec = {
+                        val forward = targetState >= initialState
+                        val enterSlide = slideInHorizontally(
+                            animationSpec = tween(280, easing = FastOutSlowInEasing)
+                        ) { fullWidth -> if (forward) fullWidth / 3 else -fullWidth / 3 }
+                        val exitSlide = slideOutHorizontally(
+                            animationSpec = tween(220, easing = FastOutSlowInEasing)
+                        ) { fullWidth -> if (forward) -fullWidth / 3 else fullWidth / 3 }
+                        (enterSlide + fadeIn(tween(260))) togetherWith (exitSlide + fadeOut(tween(180)))
+                    },
+                    label = "tutorialStepContent"
+                ) { targetStep ->
+                    val (title, desc) = when (targetStep) {
+                        0 -> strings.tutorialStep1Title to strings.tutorialStep1Desc
+                        1 -> strings.tutorialStep2Title to strings.tutorialStep2Desc
+                        2 -> strings.tutorialStep3Title to strings.tutorialStep3Desc
+                        else -> strings.tutorialStep4Title to strings.tutorialStep4Desc
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = title,
+                            color = palette.onSurface,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = desc,
+                            color = palette.onSurfaceVariant,
+                            fontSize = 13.sp,
+                            lineHeight = 20.sp
                         )
                     }
                 }
 
+                Spacer(Modifier.height(2.dp))
+
+                // Morphing animated progress dots + action button
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (step < 3) {
-                        Text(
-                            text = strings.tutorialNext,
-                            color = palette.onSurfaceVariant,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(99.dp))
-                                .clickable(onClick = onNext)
-                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        repeat(4) { idx ->
+                            val dotWidth by animateDpAsState(
+                                targetValue = if (idx == step) 20.dp else 6.dp,
+                                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                                label = "dotW$idx"
+                            )
+                            val dotColor by animateColorAsState(
+                                targetValue = if (idx == step) palette.primary else palette.outline.copy(alpha = 0.45f),
+                                animationSpec = tween(240),
+                                label = "dotC$idx"
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .height(6.dp)
+                                    .width(dotWidth)
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(dotColor)
+                            )
+                        }
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AnimatedVisibility(visible = step < 3) {
+                            Text(
+                                text = strings.tutorialNext,
+                                color = palette.onSurfaceVariant,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .clickable(onClick = onNext)
+                                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                            )
+                        }
+
+                        val actionLabel = when (step) {
+                            0 -> strings.tutorialStep1Action
+                            1 -> strings.tutorialStep2Action
+                            2 -> strings.tutorialStep3Action
+                            else -> strings.tutorialStep4Action
+                        }
+                        GlowingPrimaryButton(
+                            text = actionLabel,
+                            onClick = onActionClick
                         )
                     }
-                    GlowingPrimaryButton(
-                        text = actionLabel,
-                        onClick = onActionClick
+                }
+            }
+        }
+
+        // Animated downward bouncing pointer cue for Step 3 (Center '+') & Step 4 (Settings)
+        AnimatedVisibility(
+            visible = !pointsUp,
+            enter = fadeIn(tween(220)) + expandVertically(),
+            exit = fadeOut(tween(150)) + shrinkVertically()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 40.dp, vertical = 4.dp),
+                contentAlignment = when (arrowAlign) {
+                    Alignment.End -> Alignment.CenterEnd
+                    else -> Alignment.Center
+                }
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .offset { IntOffset(0, bobPx.roundToInt()) }
+                        .shadow(8.dp, RoundedCornerShape(999.dp))
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(palette.tertiary)
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ArrowDownward,
+                        contentDescription = null,
+                        tint = Color(0xFF1A1200),
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.TouchApp,
+                        contentDescription = null,
+                        tint = Color(0xFF1A1200),
+                        modifier = Modifier.size(14.dp)
                     )
                 }
             }
@@ -902,7 +1131,7 @@ fun FilterVisibilityDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = palette.glassSurfaceStrong,
+        containerColor = if (palette.isDark) Color(0xFF171633) else Color.White,
         titleContentColor = palette.onSurface,
         textContentColor = palette.onSurfaceVariant,
         title = { Text(strings.filterDialogTitle, fontWeight = FontWeight.Bold) },

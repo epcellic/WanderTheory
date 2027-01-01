@@ -1,11 +1,23 @@
 package com.wandertheory.app.ui.components
 
 import android.graphics.BitmapFactory
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -29,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -52,33 +65,46 @@ fun AmbientGlassBackground(
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = LocalWanderPalette.current
+    val bgTop by animateColorAsState(palette.background, tween(320), label = "bgTop")
+    val bgBottom by animateColorAsState(palette.backgroundDeep, tween(320), label = "bgBottom")
+
+    // Subtle slow breathing ambient nebula drift
+    val infinite = rememberInfiniteTransition(label = "ambient")
+    val drift by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(7000, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "drift"
+    )
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(palette.background, palette.backgroundDeep)
-                )
-            )
+            .background(Brush.verticalGradient(colors = listOf(bgTop, bgBottom)))
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            val topCenter = Offset(size.width * (0.82f + 0.06f * drift), size.height * (0.07f + 0.03f * drift))
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(palette.ambientGlowTop, Color.Transparent),
-                    center = Offset(size.width * 0.85f, size.height * 0.08f),
-                    radius = size.width * 0.82f
+                    center = topCenter,
+                    radius = size.width * 0.84f
                 ),
-                center = Offset(size.width * 0.85f, size.height * 0.08f),
-                radius = size.width * 0.82f
+                center = topCenter,
+                radius = size.width * 0.84f
             )
+            val bottomCenter = Offset(size.width * (0.14f - 0.05f * drift), size.height * (0.88f - 0.03f * drift))
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(palette.ambientGlowBottom, Color.Transparent),
-                    center = Offset(size.width * 0.12f, size.height * 0.88f),
-                    radius = size.width * 0.72f
+                    center = bottomCenter,
+                    radius = size.width * 0.74f
                 ),
-                center = Offset(size.width * 0.12f, size.height * 0.88f),
-                radius = size.width * 0.72f
+                center = bottomCenter,
+                radius = size.width * 0.74f
             )
         }
         content()
@@ -97,26 +123,55 @@ fun GlassCard(
 ) {
     val palette = LocalWanderPalette.current
     val shape: Shape = RoundedCornerShape(cornerRadius)
-    val bgColor = if (elevated) palette.glassSurfaceElevated else palette.glassSurface
+    val bgColor by animateColorAsState(
+        targetValue = if (elevated) palette.glassSurfaceElevated else palette.glassSurface,
+        animationSpec = tween(220),
+        label = "cardBg"
+    )
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (onClick != null && isPressed) 0.975f else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "cardPress"
+    )
+
+    // Animated pulsing spotlight glow when highlighted during tutorial
+    val infinite = rememberInfiniteTransition(label = "highlightPulse")
+    val pulse by infinite.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse"
+    )
+
     val borderBrush = if (highlighted) {
         Brush.linearGradient(
-            listOf(palette.primary, palette.primaryContainer, palette.tertiary.copy(alpha = 0.65f))
+            listOf(
+                palette.primary.copy(alpha = pulse),
+                palette.primaryContainer,
+                palette.tertiary.copy(alpha = 0.5f + 0.5f * pulse)
+            )
         )
     } else {
         Brush.verticalGradient(
             listOf(palette.glassSpecularTop, palette.glassBorder)
         )
     }
-    val borderWidth = if (highlighted) 1.5.dp else 1.dp
+    val borderWidth = if (highlighted) (1.6f + 0.8f * pulse).dp else 1.dp
 
     Box(
         modifier = modifier
+            .scale(pressScale)
             .clip(shape)
             .background(bgColor)
             .border(width = borderWidth, brush = borderBrush, shape = shape)
             .drawWithContent {
                 drawContent()
-                // Subtle luminous top specular rim
                 drawLine(
                     color = palette.glassSpecularTop,
                     start = Offset(cornerRadius.toPx() * 0.6f, 1f),
@@ -124,7 +179,15 @@ fun GlassCard(
                     strokeWidth = 1.5f
                 )
             }
-            .let { base -> if (onClick != null) base.clickable(onClick = onClick) else base }
+            .let { base ->
+                if (onClick != null) {
+                    base.clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onClick
+                    )
+                } else base
+            }
             .padding(contentPadding),
         content = content
     )
@@ -141,23 +204,44 @@ fun GlassChip(
     val palette = LocalWanderPalette.current
     val activeAccent = accentColor ?: palette.primaryContainer
     val shape = RoundedCornerShape(999.dp)
-    val bgColor = if (selected) {
-        if (palette.isDark) activeAccent.copy(alpha = 0.28f) else activeAccent.copy(alpha = 0.16f)
-    } else {
-        palette.glassSurface
-    }
-    val borderColor = if (selected) {
-        if (palette.isDark) palette.primary else activeAccent
-    } else {
-        palette.glassBorder
-    }
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) {
+            if (palette.isDark) activeAccent.copy(alpha = 0.28f) else activeAccent.copy(alpha = 0.16f)
+        } else {
+            palette.glassSurface
+        },
+        animationSpec = tween(180),
+        label = "chipBg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) {
+            if (palette.isDark) palette.primary else activeAccent
+        } else {
+            palette.glassBorder
+        },
+        animationSpec = tween(180),
+        label = "chipBorder"
+    )
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.94f else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+        label = "chipScale"
+    )
 
     Row(
         modifier = modifier
+            .scale(scale)
             .clip(shape)
             .background(bgColor)
             .border(1.dp, borderColor, shape)
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content
@@ -174,8 +258,17 @@ fun GlowingPrimaryButton(
 ) {
     val palette = LocalWanderPalette.current
     val shape = RoundedCornerShape(999.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.95f else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessMedium, dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "btnScale"
+    )
+
     Row(
         modifier = modifier
+            .scale(scale)
             .clip(shape)
             .background(
                 Brush.horizontalGradient(
@@ -183,7 +276,11 @@ fun GlowingPrimaryButton(
                 )
             )
             .border(1.dp, palette.glassSpecularTop, shape)
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
             .padding(horizontal = 20.dp, vertical = 13.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically

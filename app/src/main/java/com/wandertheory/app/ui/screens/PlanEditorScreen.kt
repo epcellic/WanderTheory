@@ -2,6 +2,16 @@ package com.wandertheory.app.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -60,6 +70,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -536,114 +548,123 @@ fun PlanEditorScreen(
                         }
                     }
 
-                    when (dateMode) {
-                        DateMode.SPECIFIC_DAY -> {
-                            DateSelectorButton(
-                                label = strings.selectDate,
-                                value = startDate.replace('-', '.'),
-                                onClick = { activeDatePickerTarget = "start" }
-                            )
-                        }
-                        DateMode.DATE_RANGE -> {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
+                    AnimatedContent(
+                        targetState = dateMode,
+                        transitionSpec = {
+                            (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 6 }) togetherWith
+                                (fadeOut(tween(150)) + slideOutVertically(tween(150)) { -it / 6 })
+                        },
+                        label = "dateModeAnim"
+                    ) { mode ->
+                        when (mode) {
+                            DateMode.SPECIFIC_DAY -> {
                                 DateSelectorButton(
-                                    label = strings.startDateLabel,
+                                    label = strings.selectDate,
                                     value = startDate.replace('-', '.'),
-                                    onClick = { activeDatePickerTarget = "start" },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                DateSelectorButton(
-                                    label = strings.endDateLabel,
-                                    value = endDate.replace('-', '.'),
-                                    onClick = { activeDatePickerTarget = "end" },
-                                    modifier = Modifier.weight(1f)
+                                    onClick = { activeDatePickerTarget = "start" }
                                 )
                             }
-                        }
-                        DateMode.SPECIFIC_MONTH -> {
-                            // Year stepper
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = strings.yearLabel,
-                                    color = palette.onSurfaceVariant,
-                                    fontSize = 13.sp
-                                )
+                            DateMode.DATE_RANGE -> {
                                 Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(32.dp)
-                                            .clip(CircleShape)
-                                            .background(palette.glassSurfaceElevated)
-                                            .border(1.dp, palette.glassBorder, CircleShape)
-                                            .clickable { planYear = (planYear - 1).coerceAtLeast(2024) },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(Icons.Rounded.Remove, contentDescription = null, tint = palette.onSurface, modifier = Modifier.size(16.dp))
-                                    }
-                                    Text(
-                                        text = planYear.toString(),
-                                        color = palette.onSurface,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold
+                                    DateSelectorButton(
+                                        label = strings.startDateLabel,
+                                        value = startDate.replace('-', '.'),
+                                        onClick = { activeDatePickerTarget = "start" },
+                                        modifier = Modifier.weight(1f)
                                     )
-                                    Box(
-                                        modifier = Modifier
-                                            .size(32.dp)
-                                            .clip(CircleShape)
-                                            .background(palette.glassSurfaceElevated)
-                                            .border(1.dp, palette.glassBorder, CircleShape)
-                                            .clickable { planYear = (planYear + 1).coerceAtMost(2040) },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(Icons.Rounded.Add, contentDescription = null, tint = palette.onSurface, modifier = Modifier.size(16.dp))
-                                    }
+                                    DateSelectorButton(
+                                        label = strings.endDateLabel,
+                                        value = endDate.replace('-', '.'),
+                                        onClick = { activeDatePickerTarget = "end" },
+                                        modifier = Modifier.weight(1f)
+                                    )
                                 }
                             }
-
-                            // 12 months grid (3 rows x 4 cols)
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                for (row in 0 until 3) {
+                            DateMode.SPECIFIC_MONTH -> {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        for (col in 0 until 4) {
-                                            val m = row * 4 + col + 1
-                                            val selected = planMonth == m
-                                            val label = if (strings.isChinese) "${m}月" else monthShortName(m)
+                                        Text(
+                                            text = strings.yearLabel,
+                                            color = palette.onSurfaceVariant,
+                                            fontSize = 13.sp
+                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .weight(1f)
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(
-                                                        if (selected) palette.primaryContainer.copy(alpha = if (palette.isDark) 0.34f else 0.18f)
-                                                        else palette.glassSurfaceElevated
-                                                    )
-                                                    .border(
-                                                        1.dp,
-                                                        if (selected) palette.primary else palette.glassBorder,
-                                                        RoundedCornerShape(12.dp)
-                                                    )
-                                                    .clickable { planMonth = m }
-                                                    .padding(vertical = 8.dp),
+                                                    .size(32.dp)
+                                                    .clip(CircleShape)
+                                                    .background(palette.glassSurfaceElevated)
+                                                    .border(1.dp, palette.glassBorder, CircleShape)
+                                                    .clickable { planYear = (planYear - 1).coerceAtLeast(2024) },
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                Text(
-                                                    text = label,
-                                                    color = if (selected) palette.primary else palette.onSurface,
-                                                    fontSize = 12.sp,
-                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                                )
+                                                Icon(Icons.Rounded.Remove, contentDescription = null, tint = palette.onSurface, modifier = Modifier.size(16.dp))
+                                            }
+                                            Text(
+                                                text = planYear.toString(),
+                                                color = palette.onSurface,
+                                                fontSize = 16.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(32.dp)
+                                                    .clip(CircleShape)
+                                                    .background(palette.glassSurfaceElevated)
+                                                    .border(1.dp, palette.glassBorder, CircleShape)
+                                                    .clickable { planYear = (planYear + 1).coerceAtMost(2040) },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(Icons.Rounded.Add, contentDescription = null, tint = palette.onSurface, modifier = Modifier.size(16.dp))
+                                            }
+                                        }
+                                    }
+
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        for (row in 0 until 3) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                for (col in 0 until 4) {
+                                                    val m = row * 4 + col + 1
+                                                    val selected = planMonth == m
+                                                    val label = if (strings.isChinese) "${m}月" else monthShortName(m)
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .clip(RoundedCornerShape(12.dp))
+                                                            .background(
+                                                                if (selected) palette.primaryContainer.copy(alpha = if (palette.isDark) 0.34f else 0.18f)
+                                                                else palette.glassSurfaceElevated
+                                                            )
+                                                            .border(
+                                                                1.dp,
+                                                                if (selected) palette.primary else palette.glassBorder,
+                                                                RoundedCornerShape(12.dp)
+                                                            )
+                                                            .clickable { planMonth = m }
+                                                            .padding(vertical = 8.dp),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text(
+                                                            text = label,
+                                                            color = if (selected) palette.primary else palette.onSurface,
+                                                            fontSize = 12.sp,
+                                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -759,7 +780,16 @@ fun PlanEditorScreen(
                         }
                     }
 
-                    if (detailMode == DetailMode.STRUCTURED) {
+                    AnimatedContent(
+                        targetState = detailMode,
+                        transitionSpec = {
+                            (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 8 }) togetherWith
+                                (fadeOut(tween(150)) + slideOutVertically(tween(150)) { -it / 8 })
+                        },
+                        label = "detailModeAnim"
+                    ) { mode ->
+                    if (mode == DetailMode.STRUCTURED) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         // Quick add tags: Transport / Destination / Dining / Custom
                         Row(
                             modifier = Modifier
@@ -795,13 +825,20 @@ fun PlanEditorScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             blocks.forEachIndexed { index, block ->
                                 val isDragged = draggedId == block.id
+                                val liftScale by animateFloatAsState(
+                                    targetValue = if (isDragged) 1.03f else 1f,
+                                    animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                                    label = "dragScale"
+                                )
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .zIndex(if (isDragged) 5f else 0f)
+                                        .scale(liftScale)
                                         .offset {
                                             IntOffset(0, if (isDragged) dragOffsetY.roundToInt() else 0)
                                         }
+                                        .shadow(if (isDragged) 14.dp else 0.dp, RoundedCornerShape(16.dp))
                                         .clip(RoundedCornerShape(16.dp))
                                         .background(
                                             if (isDragged) palette.glassSurfaceStrong else palette.glassSurfaceElevated
@@ -966,6 +1003,7 @@ fun PlanEditorScreen(
                                 }
                             }
                         }
+                        }
                     } else {
                         OutlinedTextField(
                             value = freeTextDetail,
@@ -976,6 +1014,7 @@ fun PlanEditorScreen(
                             colors = fieldColors,
                             modifier = Modifier.fillMaxWidth()
                         )
+                    }
                     }
                 }
             }
