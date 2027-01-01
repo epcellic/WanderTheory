@@ -56,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -790,7 +791,7 @@ private fun InteractiveTutorialCard(
     }
 
     val cardShape = RoundedCornerShape(24.dp)
-    val cardBg = if (palette.isDark) Color(0xF5171633) else Color(0xFAFFFFFF)
+    val cardBg = if (palette.isDark) Color(0xFF171633) else Color(0xFFFFFFFF)
     val borderBrush = Brush.linearGradient(
         listOf(palette.primary, palette.primaryContainer, palette.tertiary.copy(alpha = 0.75f))
     )
@@ -798,6 +799,7 @@ private fun InteractiveTutorialCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .shadow(elevation = 18.dp, shape = cardShape)
             .clip(cardShape)
             .background(cardBg)
             .border(1.5.dp, borderBrush, cardShape)
